@@ -173,6 +173,8 @@ export function Sidebar({
                 <img
                   src={avatarUrl}
                   alt={user?.name || 'User avatar'}
+                  loading="lazy"
+                  decoding="async"
                   className="h-9 w-9 shrink-0 rounded-full border border-primary/40 object-cover"
                 />
               );

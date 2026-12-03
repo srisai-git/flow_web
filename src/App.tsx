@@ -3,7 +3,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { ToastContainer } from '@/components';
 import { useToast } from '@/hooks';
 import { AppRoutes } from '@/routes';
-import { AppProvider, AuthProvider, ToastProvider } from '@/store';
+import { AppProvider, AuthProvider, TimerProvider, ToastProvider } from '@/store';
 import { AUTH_EVENTS } from '@/utils';
 
 function SessionExpiryWatcher() {
@@ -33,11 +33,13 @@ export function App() {
     <AppProvider>
       <AuthProvider>
         <ToastProvider>
-          <BrowserRouter>
-            <SessionExpiryWatcher />
-            <AppRoutes />
-            <ToastContainer />
-          </BrowserRouter>
+          <TimerProvider>
+            <BrowserRouter>
+              <SessionExpiryWatcher />
+              <AppRoutes />
+              <ToastContainer />
+            </BrowserRouter>
+          </TimerProvider>
         </ToastProvider>
       </AuthProvider>
     </AppProvider>

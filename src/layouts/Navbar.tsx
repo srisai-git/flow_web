@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Bell, Flame, Menu, Moon, Sun } from 'lucide-react';
+import { Bell, Flame, Menu, Moon, Sun, Timer } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, GrootAvatar } from '@/components';
-import { useAppStore, useAuth } from '@/hooks';
+import { useAppStore, useAuth, useTimer } from '@/hooks';
 import { ROUTES } from '@/routes/paths';
 import { habitService } from '@/services';
 import { SignOutButton } from './SignOutButton';
@@ -32,6 +32,7 @@ export function Navbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const navigate = useNavigate();
   const { themeMode, setThemeMode } = useAppStore();
   const { user } = useAuth();
+  const { isRunning: timerRunning, remainingSeconds: timerSeconds } = useTimer();
   const userId = user?.id ?? 0;
   const [streakDays, setStreakDays] = useState<number | null>(null);
   const meta = resolvePageMeta(pathname);
@@ -87,6 +88,21 @@ export function Navbar({ onOpenMenu }: { onOpenMenu: () => void }) {
       </div>
 
       <div className="flex items-center gap-2 sm:gap-2.5">
+        {timerRunning && (
+          <button
+            type="button"
+            onClick={() => navigate(ROUTES.TIMER)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-primary/40 bg-primary-subtle px-2.5 py-1.5 font-mono text-xs font-bold text-primary-light transition-colors hover:bg-primary/20 ff-tabular"
+            title="Active Focus Timer running — click to view"
+          >
+            <Timer className="h-3.5 w-3.5 animate-pulse" />
+            <span>
+              {String(Math.floor(timerSeconds / 60)).padStart(2, '0')}:
+              {String(timerSeconds % 60).padStart(2, '0')}
+            </span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => navigate(ROUTES.INSIGHTS)}
@@ -127,7 +143,7 @@ export function Navbar({ onOpenMenu }: { onOpenMenu: () => void }) {
           <GrootAvatar size={36} />
         </button>
 
-        <SignOutButton iconOnly />
+        <SignOutButton iconOnly className="hidden sm:inline-flex" />
       </div>
     </header>
   );

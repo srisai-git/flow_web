@@ -64,6 +64,14 @@ export function EditProfilePage() {
     };
   }, [userId]);
 
+  useEffect(() => {
+    return () => {
+      if (previewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
+
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -76,6 +84,9 @@ export function EditProfilePage() {
       return;
     }
     setFormError(null);
+    if (previewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(previewUrl);
+    }
     setAvatarFile(file);
     setPreviewUrl(URL.createObjectURL(file));
   };
@@ -162,7 +173,13 @@ export function EditProfilePage() {
             <div className="flex flex-wrap items-center gap-4">
               <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary/40 bg-primary-subtle text-lg font-bold text-primary-light">
                 {isPhotoPreview ? (
-                  <img src={previewUrl} alt="Avatar preview" className="h-full w-full object-cover" />
+                  <img
+                    src={previewUrl}
+                    alt="Avatar preview"
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover"
+                  />
                 ) : (
                   (name || 'FF').slice(0, 2).toUpperCase()
                 )}

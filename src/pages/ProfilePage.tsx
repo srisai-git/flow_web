@@ -212,7 +212,13 @@ export function ProfilePage() {
         <div className="flex items-center gap-4">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary/40 bg-primary-subtle text-lg font-bold text-primary-light">
             {avatarSrc && !avatarSrc.startsWith('avatar:') ? (
-              <img src={avatarSrc} alt={displayName} className="h-full w-full object-cover" />
+              <img
+                src={avatarSrc}
+                alt={displayName}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
             ) : (
               displayName.slice(0, 2).toUpperCase()
             )}

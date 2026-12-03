@@ -21,6 +21,7 @@ import {
   CardEyebrow,
   CardHeader,
   CardTitle,
+  ConfirmDialog,
   DataTable,
   FocusShieldBadge,
   Input,
@@ -30,12 +31,11 @@ import {
   Switch,
   type TableColumn,
 } from '@/components';
-import { useAuth, useToast } from '@/hooks';
+import { useAuth, useTimer, useToast } from '@/hooks';
 import { focusService, getErrorMessage, taskService } from '@/services';
+import type { TimerMode } from '@/store';
 import type { FocusSessionRecord, TaskItem } from '@/types';
 import { cn } from '@/utils';
-
-type TimerMode = 'focus' | 'short_break' | 'long_break';
 
 const MODE_OPTIONS: Array<{ value: TimerMode; label: string }> = [
   { value: 'focus', label: 'Focus' },
@@ -65,63 +65,41 @@ function formatClock(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-function toSqlDateTime(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-}
-
-function playCompletionTone(): void {
-  try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.18);
-    gain.gain.setValueAtTime(0.12, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.65);
-  } catch {
-    // Ignore audio context restrictions
-  }
-}
-
 export function TimerPage() {
-  const { user, preferences } = useAuth();
+  const { user } = useAuth();
   const { showToast } = useToast();
   const userId = user?.id ?? 0;
 
-  const [focusMinutes, setFocusMinutes] = useState<number>(
-    () => Number(preferences?.preferred_focus_duration || 25),
-  );
-  const [shortBreakMinutes, setShortBreakMinutes] = useState<number>(
-    () => Number(preferences?.short_break_duration || 5),
-  );
-  const [longBreakMinutes, setLongBreakMinutes] = useState<number>(
-    () => Number(preferences?.long_break_duration || 15),
-  );
-  const [mode, setMode] = useState<TimerMode>('focus');
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(
-    () => Number(preferences?.preferred_focus_duration || 25) * 60,
-  );
-  const [isRunning, setIsRunning] = useState(false);
-  const [strictMode, setStrictMode] = useState<boolean>(
-    () => Boolean(preferences?.strict_mode_default),
-  );
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const {
+    mode,
+    focusMinutes,
+    shortBreakMinutes,
+    longBreakMinutes,
+    totalSeconds,
+    remainingSeconds,
+    isRunning,
+    strictMode,
+    soundEnabled,
+    selectedTaskId,
+    isSavingSession,
+    distractionPrompt,
+    setStrictMode,
+    setSoundEnabled,
+    setSelectedTaskId,
+    dismissDistractionPrompt,
+    switchMode,
+    startPause,
+    reset,
+    completeNow,
+    selectFocusPreset,
+    updateDurations,
+  } = useTimer();
 
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
-  const [selectedTaskId, setSelectedTaskId] = useState<string>('');
   const [sessions, setSessions] = useState<FocusSessionRecord[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(true);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
-  const [isSavingSession, setIsSavingSession] = useState(false);
 
   // Settings modal state
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -130,23 +108,15 @@ export function TimerPage() {
   const [draftLong, setDraftLong] = useState(String(longBreakMinutes));
   const [settingsError, setSettingsError] = useState<string | null>(null);
 
-  // Strict-mode distraction modal state
-  const [distractionModalOpen, setDistractionModalOpen] = useState(false);
+  // Distraction modal state
+  const [manualDistractionOpen, setManualDistractionOpen] = useState(false);
   const [distractionReason, setDistractionReason] = useState('');
   const [distractionCategory, setDistractionCategory] = useState<string>('Browser Tabs');
   const [isLoggingDistraction, setIsLoggingDistraction] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
 
-  const startedAtRef = useRef<Date | null>(null);
-  const sessionUuidRef = useRef<string>(crypto.randomUUID());
-  const blurStartRef = useRef<number | null>(null);
   const timerCardRef = useRef<HTMLDivElement | null>(null);
-
-  const totalSeconds =
-    mode === 'focus'
-      ? focusMinutes * 60
-      : mode === 'short_break'
-        ? shortBreakMinutes * 60
-        : longBreakMinutes * 60;
+  const [todayPrefix] = useState(() => new Date().toISOString().slice(0, 10));
 
   const loadTimerData = useCallback(async () => {
     if (!userId) return;
@@ -172,124 +142,32 @@ export function TimerPage() {
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    Promise.allSettled([
-      focusService.getRecentSessions(userId, 20),
-      taskService.getTasks(userId),
-    ]).then(([sessionsRes, tasksRes]) => {
-      if (!active) return;
-      if (sessionsRes.status === 'fulfilled') {
-        setSessions(sessionsRes.value);
-      } else {
-        setSessionsError(getErrorMessage(sessionsRes.reason, 'Failed to load session history.'));
-      }
-      if (tasksRes.status === 'fulfilled') {
-        setTasks(tasksRes.value.filter((t) => !t.is_completed));
-      }
-      setLoadingSessions(false);
-    });
+
+    const refresh = () => {
+      Promise.allSettled([
+        focusService.getRecentSessions(userId, 20),
+        taskService.getTasks(userId),
+      ]).then(([sessionsRes, tasksRes]) => {
+        if (!active) return;
+        if (sessionsRes.status === 'fulfilled') {
+          setSessions(sessionsRes.value);
+        } else {
+          setSessionsError(getErrorMessage(sessionsRes.reason, 'Failed to load session history.'));
+        }
+        if (tasksRes.status === 'fulfilled') {
+          setTasks(tasksRes.value.filter((t) => !t.is_completed));
+        }
+        setLoadingSessions(false);
+      });
+    };
+
+    refresh();
+    window.addEventListener('ff:workspace-updated', refresh);
     return () => {
       active = false;
+      window.removeEventListener('ff:workspace-updated', refresh);
     };
   }, [userId]);
-
-  const persistSession = useCallback(
-    async (status: 'completed' | 'abandoned', customDurationMins?: number) => {
-      if (!userId) return;
-      const plannedMins = Math.max(1, Math.round(totalSeconds / 60));
-      const elapsedMins = Math.max(1, Math.round((totalSeconds - remainingSeconds) / 60));
-      const durationMinutes = customDurationMins ?? (status === 'completed' ? plannedMins : elapsedMins);
-      const completedAt = new Date();
-      const startedAt =
-        startedAtRef.current ?? new Date(completedAt.getTime() - durationMinutes * 60_000);
-      const linkedTask = tasks.find((t) => String(t.id) === selectedTaskId);
-
-      setIsSavingSession(true);
-      try {
-        await focusService.logSession({
-          user_id: userId,
-          duration_minutes: durationMinutes,
-          session_type: mode === 'focus' ? 'pomodoro' : mode,
-          task_id: linkedTask ? linkedTask.id : null,
-          tag: linkedTask?.category || (mode === 'focus' ? 'Deep Work' : 'Break'),
-          status,
-          started_at: toSqlDateTime(startedAt),
-          completed_at: toSqlDateTime(completedAt),
-          session_uuid: sessionUuidRef.current,
-        });
-
-        window.dispatchEvent(new Event('ff:workspace-updated'));
-        await loadTimerData();
-
-        showToast({
-          variant: status === 'completed' ? 'success' : 'info',
-          title: status === 'completed' ? 'Session logged' : 'Session recorded as abandoned',
-          description: `${durationMinutes} min ${mode.replace('_', ' ')} saved to your history.`,
-        });
-      } catch (err) {
-        showToast({
-          variant: 'error',
-          title: 'Could not save session',
-          description: getErrorMessage(err),
-        });
-      } finally {
-        setIsSavingSession(false);
-        startedAtRef.current = null;
-        sessionUuidRef.current = crypto.randomUUID();
-      }
-    },
-    [loadTimerData, mode, remainingSeconds, selectedTaskId, showToast, tasks, totalSeconds, userId],
-  );
-
-  // Countdown tick
-  useEffect(() => {
-    if (!isRunning) return;
-    const interval = window.setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(interval);
-          setIsRunning(false);
-          if (soundEnabled) playCompletionTone();
-          if ('Notification' in window && Notification.permission === 'granted') {
-            new Notification('FocusFlow Timer Complete', {
-              body:
-                mode === 'focus'
-                  ? 'Great deep work sprint! Time for a short break.'
-                  : 'Break complete! Ready for your next focus block.',
-            });
-          }
-          void persistSession('completed');
-          return totalSeconds;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => window.clearInterval(interval);
-  }, [isRunning, mode, persistSession, soundEnabled, totalSeconds]);
-
-  // Strict Focus tab visibility monitoring
-  useEffect(() => {
-    if (!strictMode || !isRunning || mode !== 'focus') return;
-
-    const handleVisibility = () => {
-      if (document.hidden) {
-        blurStartRef.current = Date.now();
-      } else if (blurStartRef.current !== null) {
-        const awaySec = Math.round((Date.now() - blurStartRef.current) / 1000);
-        blurStartRef.current = null;
-        if (awaySec >= 3) {
-          setIsRunning(false);
-          setDistractionReason(`Left FocusFlow tab for ${awaySec}s during strict focus`);
-          setDistractionModalOpen(true);
-        }
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, [isRunning, mode, strictMode]);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -297,70 +175,18 @@ export function TimerPage() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  const handleModeChange = (nextMode: TimerMode) => {
-    if (isRunning) {
-      showToast({
-        variant: 'warning',
-        title: 'Timer is running',
-        description: 'Pause or reset the active session before switching modes.',
-      });
-      return;
-    }
-    setMode(nextMode);
-    const nextSeconds =
-      (nextMode === 'focus'
-        ? focusMinutes
-        : nextMode === 'short_break'
-          ? shortBreakMinutes
-          : longBreakMinutes) * 60;
-    setRemainingSeconds(nextSeconds);
-    startedAtRef.current = null;
-  };
-
-  const handleStartPause = () => {
-    if (!isRunning) {
-      if (!startedAtRef.current) {
-        startedAtRef.current = new Date();
-        sessionUuidRef.current = crypto.randomUUID();
-      }
-      setIsRunning(true);
-    } else {
-      setIsRunning(false);
-    }
-  };
-
   const handleReset = async () => {
     const elapsedSeconds = totalSeconds - remainingSeconds;
-    setIsRunning(false);
     if (mode === 'focus' && elapsedSeconds >= 60) {
-      await persistSession('abandoned', Math.max(1, Math.round(elapsedSeconds / 60)));
-    }
-    setRemainingSeconds(totalSeconds);
-    startedAtRef.current = null;
-  };
-
-  const handleCompleteNow = async () => {
-    const elapsedSeconds = totalSeconds - remainingSeconds;
-    if (elapsedSeconds < 60 && mode === 'focus') {
-      showToast({
-        variant: 'warning',
-        title: 'Sprint too short',
-        description: 'Focus for at least 1 minute before logging a completed session.',
-      });
+      setResetConfirmOpen(true);
       return;
     }
-    setIsRunning(false);
-    const mins = Math.max(1, Math.round(elapsedSeconds / 60));
-    await persistSession('completed', mins);
-    setRemainingSeconds(totalSeconds);
+    await reset(false);
   };
 
-  const handleSelectFocusPreset = (mins: number) => {
-    if (isRunning) return;
-    setFocusMinutes(mins);
-    if (mode === 'focus') {
-      setRemainingSeconds(mins * 60);
-    }
+  const handleConfirmReset = async () => {
+    setResetConfirmOpen(false);
+    await reset(true);
   };
 
   const handleSaveCustomDurations = () => {
@@ -382,12 +208,7 @@ export function TimerPage() {
     }
 
     setSettingsError(null);
-    setFocusMinutes(f);
-    setShortBreakMinutes(s);
-    setLongBreakMinutes(l);
-    if (!isRunning) {
-      setRemainingSeconds((mode === 'focus' ? f : mode === 'short_break' ? s : l) * 60);
-    }
+    updateDurations(f, s, l);
     setSettingsOpen(false);
     showToast({
       variant: 'success',
@@ -396,19 +217,28 @@ export function TimerPage() {
     });
   };
 
+  const isDistractionModalOpen = manualDistractionOpen || distractionPrompt.open;
+  const effectiveDistractionReason =
+    manualDistractionOpen ? distractionReason : distractionReason || distractionPrompt.reason;
+
+  const closeDistractionModal = () => {
+    setManualDistractionOpen(false);
+    dismissDistractionPrompt();
+    setDistractionReason('');
+  };
+
   const handleLogDistraction = async () => {
-    if (!userId || !distractionReason.trim()) return;
+    if (!userId || !effectiveDistractionReason.trim()) return;
     setIsLoggingDistraction(true);
     try {
       await focusService.logDistraction({
         user_id: userId,
-        reason: distractionReason.trim(),
+        reason: effectiveDistractionReason.trim(),
         category: distractionCategory,
         duration_seconds: 15,
       });
       window.dispatchEvent(new Event('ff:workspace-updated'));
-      setDistractionModalOpen(false);
-      setDistractionReason('');
+      closeDistractionModal();
       showToast({
         variant: 'info',
         title: 'Distraction logged',
@@ -442,7 +272,6 @@ export function TimerPage() {
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - Math.min(1, Math.max(0, progress)));
 
-  const [todayPrefix] = useState(() => new Date().toISOString().slice(0, 10));
   const completedTodayCount = sessions.filter(
     (s) =>
       s.status === 'completed' &&
@@ -478,9 +307,7 @@ export function TimerPage() {
         key: 'status',
         header: 'Status',
         render: (row) => (
-          <Badge variant={row.status === 'completed' ? 'success' : 'warning'}>
-            {row.status}
-          </Badge>
+          <Badge variant={row.status === 'completed' ? 'success' : 'warning'}>{row.status}</Badge>
         ),
       },
       {
@@ -504,152 +331,169 @@ export function TimerPage() {
             padding="lg"
             className="flex h-full flex-col items-center justify-between gap-6"
           >
-          <div className="flex w-full flex-wrap items-center justify-between gap-3">
-            <SegmentedControl value={mode} onChange={handleModeChange} options={MODE_OPTIONS} />
+            <div className="flex w-full flex-wrap items-center justify-between gap-3">
+              <SegmentedControl value={mode} onChange={switchMode} options={MODE_OPTIONS} />
 
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => setSoundEnabled((prev) => !prev)}
-                title={soundEnabled ? 'Mute completion tone' : 'Enable completion tone'}
-                aria-label="Toggle completion sound"
-              >
-                {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => {
-                  setDraftFocus(String(focusMinutes));
-                  setDraftShort(String(shortBreakMinutes));
-                  setDraftLong(String(longBreakMinutes));
-                  setSettingsError(null);
-                  setSettingsOpen(true);
-                }}
-                title="Customize timer durations"
-                aria-label="Timer settings"
-              >
-                <SlidersHorizontal className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={toggleFullscreen}
-                title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen focus mode'}
-                aria-label="Toggle fullscreen"
-              >
-                {isFullscreen ? (
-                  <Minimize2 className="h-4 w-4" />
-                ) : (
-                  <Maximize2 className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
-          </div>
-
-          {/* Circular Countdown Display */}
-          <div className="relative flex h-64 w-64 items-center justify-center">
-            <svg className="h-64 w-64 -rotate-90" viewBox="0 0 256 256" aria-hidden="true">
-              <circle
-                cx="128"
-                cy="128"
-                r={ringRadius}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="10"
-                className="text-border"
-              />
-              <circle
-                cx="128"
-                cy="128"
-                r={ringRadius}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="10"
-                strokeLinecap="round"
-                strokeDasharray={ringCircumference}
-                strokeDashoffset={ringOffset}
-                className={cn(
-                  'transition-all duration-500',
-                  mode === 'focus' ? 'text-primary' : 'text-cyan',
-                )}
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-[11px] font-bold tracking-[0.14em] text-primary-light uppercase">
-                {mode === 'focus' ? 'Deep Work' : mode === 'short_break' ? 'Short Break' : 'Long Break'}
-              </span>
-              <span className="mt-1 font-mono text-5xl font-extrabold tracking-tight text-text ff-tabular">
-                {formatClock(remainingSeconds)}
-              </span>
-              <span className="mt-1.5 text-xs text-muted">
-                {completedTodayCount} sessions completed today
-              </span>
-            </div>
-          </div>
-
-          {/* Focus Preset Pills */}
-          {mode === 'focus' && (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {QUICK_FOCUS_PRESETS.map((mins) => (
-                <button
-                  key={mins}
-                  type="button"
-                  disabled={isRunning}
-                  onClick={() => handleSelectFocusPreset(mins)}
-                  className={cn(
-                    'cursor-pointer rounded-xl border px-3 py-1.5 font-mono text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-                    focusMinutes === mins
-                      ? 'border-primary bg-primary-subtle text-primary-light'
-                      : 'border-border bg-surface-variant/60 text-muted hover:text-text',
-                  )}
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setSoundEnabled(!soundEnabled)}
+                  title={soundEnabled ? 'Mute completion tone' : 'Enable completion tone'}
+                  aria-label="Toggle completion sound"
                 >
-                  {mins}m
-                </button>
-              ))}
+                  {soundEnabled ? (
+                    <Volume2 className="h-4 w-4" />
+                  ) : (
+                    <VolumeX className="h-4 w-4" />
+                  )}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => {
+                    setDraftFocus(String(focusMinutes));
+                    setDraftShort(String(shortBreakMinutes));
+                    setDraftLong(String(longBreakMinutes));
+                    setSettingsError(null);
+                    setSettingsOpen(true);
+                  }}
+                  title="Customize timer durations"
+                  aria-label="Timer settings"
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={toggleFullscreen}
+                  title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen focus mode'}
+                  aria-label="Toggle fullscreen"
+                >
+                  {isFullscreen ? (
+                    <Minimize2 className="h-4 w-4" />
+                  ) : (
+                    <Maximize2 className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
             </div>
-          )}
 
-          {/* Action Controls */}
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <Button
-              size="lg"
-              variant="primary"
-              onClick={handleStartPause}
-              leftIcon={
-                isRunning ? (
-                  <Pause className="h-4 w-4" />
-                ) : (
-                  <Play className="h-4 w-4 fill-current" />
-                )
-              }
-              className="min-w-[150px]"
-            >
-              {isRunning ? 'Pause' : remainingSeconds < totalSeconds ? 'Resume' : 'Start Focus'}
-            </Button>
+            {/* Circular Countdown Display */}
+            <div className="ff-dial-3d relative flex h-64 w-64 items-center justify-center rounded-full border border-border/80 bg-surface-variant/40">
+              {isRunning && (
+                <div
+                  className={cn(
+                    'ff-pulse-ring pointer-events-none absolute inset-2 rounded-full blur-xl',
+                    mode === 'focus' ? 'bg-primary/20' : 'bg-cyan/20',
+                  )}
+                  aria-hidden="true"
+                />
+              )}
+              <svg className="relative h-64 w-64 -rotate-90" viewBox="0 0 256 256" aria-hidden="true">
+                <circle
+                  cx="128"
+                  cy="128"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="10"
+                  className="text-border"
+                />
+                <circle
+                  cx="128"
+                  cy="128"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="10"
+                  strokeLinecap="round"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringOffset}
+                  className={cn(
+                    'transition-all duration-500',
+                    mode === 'focus' ? 'text-primary' : 'text-cyan',
+                  )}
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="text-[11px] font-bold tracking-[0.14em] text-primary-light uppercase">
+                  {mode === 'focus'
+                    ? 'Deep Work'
+                    : mode === 'short_break'
+                      ? 'Short Break'
+                      : 'Long Break'}
+                </span>
+                <span className="mt-1 font-mono text-5xl font-extrabold tracking-tight text-text ff-tabular">
+                  {formatClock(remainingSeconds)}
+                </span>
+                <span className="mt-1.5 text-xs text-muted">
+                  {completedTodayCount} sessions completed today
+                </span>
+              </div>
+            </div>
 
-            <Button
-              size="lg"
-              variant="secondary"
-              onClick={handleCompleteNow}
-              isLoading={isSavingSession}
-              disabled={remainingSeconds === totalSeconds}
-              leftIcon={<CheckCircle2 className="h-4 w-4 text-success" />}
-            >
-              Log Complete
-            </Button>
+            {/* Focus Preset Pills */}
+            {mode === 'focus' && (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {QUICK_FOCUS_PRESETS.map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    disabled={isRunning}
+                    onClick={() => selectFocusPreset(mins)}
+                    className={cn(
+                      'cursor-pointer rounded-xl border px-3 py-1.5 font-mono text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                      focusMinutes === mins
+                        ? 'border-primary bg-primary-subtle text-primary-light'
+                        : 'border-border bg-surface-variant/60 text-muted hover:text-text',
+                    )}
+                  >
+                    {mins}m
+                  </button>
+                ))}
+              </div>
+            )}
 
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={handleReset}
-              disabled={isSavingSession || (remainingSeconds === totalSeconds && !isRunning)}
-              leftIcon={<RotateCcw className="h-4 w-4" />}
-            >
-              Reset
-            </Button>
-          </div>
+            {/* Action Controls */}
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Button
+                size="lg"
+                variant="primary"
+                onClick={startPause}
+                leftIcon={
+                  isRunning ? (
+                    <Pause className="h-4 w-4" />
+                  ) : (
+                    <Play className="h-4 w-4 fill-current" />
+                  )
+                }
+                className="min-w-[150px]"
+              >
+                {isRunning ? 'Pause' : remainingSeconds < totalSeconds ? 'Resume' : 'Start Focus'}
+              </Button>
+
+              <Button
+                size="lg"
+                variant="secondary"
+                onClick={completeNow}
+                isLoading={isSavingSession}
+                disabled={remainingSeconds === totalSeconds}
+                leftIcon={<CheckCircle2 className="h-4 w-4 text-success" />}
+              >
+                Log Complete
+              </Button>
+
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={handleReset}
+                disabled={isSavingSession || (remainingSeconds === totalSeconds && !isRunning)}
+                leftIcon={<RotateCcw className="h-4 w-4" />}
+              >
+                Reset
+              </Button>
+            </div>
           </Card>
         </div>
 
@@ -688,8 +532,7 @@ export function TimerPage() {
                 <CardTitle className="pt-1">Strict Focus Mode</CardTitle>
                 <CardDescription>
                   Monitors browser tab switches during Focus sprints and prompts you to log
-                  distractions. (Note: Browsers cannot block native desktop apps like Android&apos;s
-                  Accessibility Service.)
+                  distractions without stopping your timer.
                 </CardDescription>
               </div>
               <Switch
@@ -706,7 +549,7 @@ export function TimerPage() {
               leftIcon={<ShieldAlert className="h-4 w-4 text-danger" />}
               onClick={() => {
                 setDistractionReason('');
-                setDistractionModalOpen(true);
+                setManualDistractionOpen(true);
               }}
             >
               Log a Distraction Manually
@@ -807,21 +650,21 @@ export function TimerPage() {
 
       {/* Distraction Log Modal */}
       <Modal
-        open={distractionModalOpen}
-        onClose={() => setDistractionModalOpen(false)}
+        open={isDistractionModalOpen}
+        onClose={closeDistractionModal}
         eyebrow="Attention Shield"
         title="Log Interruption"
         description="Record what broke your focus to track patterns in Distraction Analysis."
         size="sm"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setDistractionModalOpen(false)}>
+            <Button variant="ghost" onClick={closeDistractionModal}>
               Dismiss
             </Button>
             <Button
               variant="primary"
               isLoading={isLoggingDistraction}
-              disabled={!distractionReason.trim()}
+              disabled={!effectiveDistractionReason.trim()}
               onClick={handleLogDistraction}
             >
               Save Distraction
@@ -839,11 +682,22 @@ export function TimerPage() {
           <Input
             label="What interrupted your focus?"
             placeholder="e.g. Checked messages, opened YouTube"
-            value={distractionReason}
+            value={effectiveDistractionReason}
             onChange={(e) => setDistractionReason(e.target.value)}
           />
         </div>
       </Modal>
+
+      <ConfirmDialog
+        open={resetConfirmOpen}
+        onClose={() => setResetConfirmOpen(false)}
+        onConfirm={() => void handleConfirmReset()}
+        isLoading={isSavingSession}
+        title="Abandon active focus session?"
+        description="Resetting now will record your elapsed focus time as an abandoned session in your history."
+        confirmLabel="Reset & Record"
+        cancelLabel="Keep Focusing"
+      />
     </div>
   );
 }

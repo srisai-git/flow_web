@@ -24,10 +24,10 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-2xl border border-border bg-surface text-text',
+        'rounded-2xl border border-border bg-surface text-text shadow-[var(--ff-shadow-sm)]',
         paddingMap[padding],
         interactive &&
-          'cursor-pointer transition-all duration-150 hover:border-border-strong hover:bg-surface-hover',
+          'ff-card-3d cursor-pointer hover:border-border-strong hover:bg-surface-hover hover:shadow-[var(--ff-shadow-md)]',
         className
       )}
       {...props}

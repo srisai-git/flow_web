@@ -1,32 +1,82 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { FlowSpinner } from '@/components';
 import { AppShellLayout, AuthLayout, OnboardingLayout } from '@/layouts';
-import {
-  AboutPage,
-  ActivitiesPage,
-  DashboardPage,
-  DataAiPage,
-  DesignSystemPage,
-  EditProfilePage,
-  ExportPage,
-  ForgotPasswordPage,
-  GrootAiPage,
-  InsightsPage,
-  LoginPage,
-  NotificationsPage,
-  OnboardingPage,
-  ProfilePage,
-  SignupPage,
-  TimerPage,
-  WelcomePage,
-} from '@/pages';
 import { RoleRoute } from './RouteGuards';
 import { ROUTES } from './paths';
+
+const WelcomePage = lazy(() =>
+  import('@/pages/auth/WelcomePage').then((m) => ({ default: m.WelcomePage })),
+);
+const LoginPage = lazy(() =>
+  import('@/pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
+);
+const SignupPage = lazy(() =>
+  import('@/pages/auth/SignupPage').then((m) => ({ default: m.SignupPage })),
+);
+const ForgotPasswordPage = lazy(() =>
+  import('@/pages/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })),
+);
+const OnboardingPage = lazy(() =>
+  import('@/pages/auth/OnboardingPage').then((m) => ({ default: m.OnboardingPage })),
+);
+const DashboardPage = lazy(() =>
+  import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
+const TimerPage = lazy(() =>
+  import('@/pages/TimerPage').then((m) => ({ default: m.TimerPage })),
+);
+const ActivitiesPage = lazy(() =>
+  import('@/pages/ActivitiesPage').then((m) => ({ default: m.ActivitiesPage })),
+);
+const InsightsPage = lazy(() =>
+  import('@/pages/InsightsPage').then((m) => ({ default: m.InsightsPage })),
+);
+const GrootAiPage = lazy(() =>
+  import('@/pages/GrootAiPage').then((m) => ({ default: m.GrootAiPage })),
+);
+const ProfilePage = lazy(() =>
+  import('@/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+);
+const EditProfilePage = lazy(() =>
+  import('@/pages/EditProfilePage').then((m) => ({ default: m.EditProfilePage })),
+);
+const NotificationsPage = lazy(() =>
+  import('@/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })),
+);
+const DataAiPage = lazy(() =>
+  import('@/pages/DataAiPage').then((m) => ({ default: m.DataAiPage })),
+);
+const ExportPage = lazy(() =>
+  import('@/pages/ExportPage').then((m) => ({ default: m.ExportPage })),
+);
+const AboutPage = lazy(() =>
+  import('@/pages/AboutPage').then((m) => ({ default: m.AboutPage })),
+);
+const DesignSystemPage = lazy(() =>
+  import('@/pages/DesignSystemPage').then((m) => ({ default: m.DesignSystemPage })),
+);
+
+function RouteLoader() {
+  return (
+    <div
+      className="flex min-h-[240px] items-center justify-center p-8"
+      role="status"
+      aria-label="Loading page"
+    >
+      <FlowSpinner size={30} />
+    </div>
+  );
+}
+
+function withSuspense(node: ReactNode) {
+  return <Suspense fallback={<RouteLoader />}>{node}</Suspense>;
+}
 
 function withAppShell(node: ReactNode) {
   return (
     <RoleRoute allowedRoles={['user']}>
-      <AppShellLayout>{node}</AppShellLayout>
+      <AppShellLayout>{withSuspense(node)}</AppShellLayout>
     </RoleRoute>
   );
 }
@@ -43,7 +93,7 @@ export function AppRoutes() {
               title="Welcome to FocusFlow"
               subtitle="Mindful deep work, task prioritization, and habit consistency."
             >
-              <WelcomePage />
+              {withSuspense(<WelcomePage />)}
             </AuthLayout>
           </RoleRoute>
         }
@@ -56,7 +106,7 @@ export function AppRoutes() {
               title="Welcome back"
               subtitle="Sign in to sync your focus sessions, tasks, and streaks."
             >
-              <LoginPage />
+              {withSuspense(<LoginPage />)}
             </AuthLayout>
           </RoleRoute>
         }
@@ -69,7 +119,7 @@ export function AppRoutes() {
               title="Create your account"
               subtitle="Start building deep focus habits in under a minute."
             >
-              <SignupPage />
+              {withSuspense(<SignupPage />)}
             </AuthLayout>
           </RoleRoute>
         }
@@ -82,7 +132,7 @@ export function AppRoutes() {
               title="Reset password"
               subtitle="Enter your registered email and choose a new password."
             >
-              <ForgotPasswordPage />
+              {withSuspense(<ForgotPasswordPage />)}
             </AuthLayout>
           </RoleRoute>
         }
@@ -97,7 +147,7 @@ export function AppRoutes() {
               title="Make It Yours"
               subtitle="Tailor your primary focus area, daily focus hour target, and preferred interval."
             >
-              <OnboardingPage />
+              {withSuspense(<OnboardingPage />)}
             </OnboardingLayout>
           </RoleRoute>
         }

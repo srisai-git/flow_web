@@ -23,7 +23,7 @@ import {
   TasksSkeleton,
   Textarea,
 } from '@/components';
-import { useAuth, useToast } from '@/hooks';
+import { useAuth, useDebouncedValue, useToast } from '@/hooks';
 import { getErrorMessage, taskService } from '@/services';
 import type { TaskItem, TaskPriority } from '@/types';
 import { cn } from '@/utils';
@@ -67,6 +67,7 @@ export function TasksSection() {
 
   const [filter, setFilter] = useState<TaskFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearch = useDebouncedValue(searchQuery, 200);
   const [priorityFilter, setPriorityFilter] = useState<string>('all');
 
   // Create/Edit modal
@@ -130,7 +131,7 @@ export function TasksSection() {
   }, [userId]);
 
   const filteredTasks = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     return tasks.filter((t) => {
       if (filter === 'today' && (t.is_completed || t.due_date > todayIso)) return false;
       if (filter === 'upcoming' && (t.is_completed || t.due_date <= todayIso)) return false;
@@ -142,7 +143,7 @@ export function TasksSection() {
       }
       return true;
     });
-  }, [filter, priorityFilter, searchQuery, tasks, todayIso]);
+  }, [debouncedSearch, filter, priorityFilter, tasks, todayIso]);
 
   const openCreate = () => {
     setFormError(null);

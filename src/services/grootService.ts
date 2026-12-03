@@ -2,7 +2,10 @@ import type { GrootAskRequest, GrootResponse } from '@/types';
 import { apiClient } from './apiClient';
 
 export const grootService = {
-  async askGroot(payload: GrootAskRequest): Promise<GrootResponse> {
+  async askGroot(
+    payload: GrootAskRequest,
+    options?: { signal?: AbortSignal },
+  ): Promise<GrootResponse> {
     const text = payload.prompt ?? payload.message ?? '';
     const { data } = await apiClient.post<GrootResponse>(
       'ask_groot.php',
@@ -14,6 +17,7 @@ export const grootService = {
       },
       {
         timeout: 45000,
+        signal: options?.signal,
       },
     );
     return data;

@@ -1,5 +1,4 @@
 export { DesignSystemPage } from './DesignSystemPage';
-export { ScaffoldPage } from './ScaffoldPage';
 export { DashboardPage } from './DashboardPage';
 export { TimerPage } from './TimerPage';
 export { ActivitiesPage } from './ActivitiesPage';

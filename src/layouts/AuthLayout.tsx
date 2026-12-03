@@ -17,17 +17,28 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
   return (
     <div className="grid min-h-screen bg-bg text-text lg:grid-cols-12">
       {/* Left Desktop Showcase */}
-      <aside className="hidden flex-col justify-between border-r border-border bg-surface p-10 lg:col-span-5 lg:flex xl:col-span-6">
+      <aside className="ff-ambient-glow relative hidden flex-col justify-between overflow-hidden border-r border-border bg-surface p-10 lg:col-span-5 lg:flex xl:col-span-6">
         <Link to={ROUTES.WELCOME} className="inline-flex w-fit focus:outline-none">
           <FocusFlowLogo size={40} showWordmark subtitle="Mindful Productivity" />
         </Link>
 
-        <div className="max-w-md space-y-6">
+        <div className="max-w-md space-y-5">
+          <div className="ff-float overflow-hidden rounded-2xl border border-border/80 bg-surface-variant/40 shadow-[var(--ff-shadow-lg)]">
+            <img
+              src="/images/hero-focus-3d.jpg"
+              alt="FocusFlow 3D deep work sanctuary"
+              loading="lazy"
+              decoding="async"
+              className="aspect-video w-full object-cover"
+            />
+          </div>
+
           <p className="text-xs font-bold tracking-[0.14em] text-primary-light uppercase">
             Deep Work Operating System
           </p>
           <h2 className="text-3xl font-extrabold tracking-tight text-text xl:text-4xl">
-            Protect your attention. Compound every focus block.
+            Protect your attention.{' '}
+            <span className="ff-gradient-text">Compound every focus block.</span>
           </h2>
           <p className="text-sm leading-relaxed text-muted">
             Synchronize focus sprints, prioritized tasks, daily habits, and Groot AI insights
@@ -63,7 +74,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
             </Link>
           </div>
 
-          <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8">
+          <div className="rounded-2xl border border-border bg-surface p-6 shadow-[var(--ff-shadow-lg)] sm:p-8">
             <div className="mb-6">
               <h1 className="text-2xl font-extrabold tracking-tight text-text">{title}</h1>
               <p className="mt-1 text-sm text-muted">{subtitle}</p>

@@ -407,7 +407,7 @@ export function DashboardPage() {
       )}
 
       {/* Workspace Header Bar */}
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-5 sm:flex-row sm:items-center">
+      <div className="ff-ambient-glow flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-5 shadow-[var(--ff-shadow-sm)] sm:flex-row sm:items-center">
         <div className="flex items-center gap-3.5">
           <button
             type="button"
@@ -416,7 +416,13 @@ export function DashboardPage() {
             title="View Profile"
           >
             {avatarSrc && !avatarSrc.startsWith('avatar:') ? (
-              <img src={avatarSrc} alt={displayName} className="h-full w-full object-cover" />
+              <img
+                src={avatarSrc}
+                alt={displayName}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
             ) : (
               displayName.slice(0, 2).toUpperCase()
             )}
@@ -467,16 +473,29 @@ export function DashboardPage() {
           padding="lg"
           interactive
           onClick={() => navigate(ROUTES.TIMER)}
-          className="flex flex-col justify-between gap-6 lg:col-span-2"
+          className="relative flex flex-col justify-between gap-6 overflow-hidden lg:col-span-2"
         >
-          <div className="flex items-center justify-between gap-2">
+          <img
+            src="/images/focus-readiness-bg-3d.jpg"
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            decoding="async"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35 dark:opacity-90"
+          />
+          <div
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-surface via-surface/95 to-surface/75"
+            aria-hidden="true"
+          />
+
+          <div className="relative z-10 flex items-center justify-between gap-2">
             <CardEyebrow>Focus Readiness</CardEyebrow>
             <Badge variant={progressPercent >= 100 ? 'success' : 'primary'}>
               {progressPercent}% Target
             </Badge>
           </div>
 
-          <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+          <div className="relative z-10 flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
             <div className="space-y-2">
               <div className="flex items-baseline gap-2">
                 <span className="text-4xl font-extrabold tracking-tight text-text ff-tabular">
@@ -540,9 +559,18 @@ export function DashboardPage() {
 
         <Card padding="lg" className="flex flex-col justify-between gap-4">
           <div className="flex items-start justify-between gap-2">
-            <div>
-              <CardEyebrow>Momentum Summary</CardEyebrow>
-              <CardTitle className="mt-1">Consistency Pulse</CardTitle>
+            <div className="flex items-center gap-3">
+              <img
+                src="/images/timer-orb-3d.jpg"
+                alt="FocusFlow 3D Focus Orb"
+                loading="lazy"
+                decoding="async"
+                className="h-11 w-11 shrink-0 rounded-xl border border-primary/30 object-cover shadow-[var(--ff-shadow-sm)]"
+              />
+              <div>
+                <CardEyebrow>Momentum Summary</CardEyebrow>
+                <CardTitle className="mt-0.5">Consistency Pulse</CardTitle>
+              </div>
             </div>
             <Button variant="ghost" size="sm" onClick={() => setStreakModalOpen(true)}>
               Details

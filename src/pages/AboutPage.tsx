@@ -51,6 +51,15 @@ export function AboutPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <Card padding="lg" className="space-y-4">
+        <div className="overflow-hidden rounded-2xl border border-border/80 shadow-[var(--ff-shadow-md)]">
+          <img
+            src="/images/hero-focus-3d.jpg"
+            alt="FocusFlow 3D Workspace"
+            loading="lazy"
+            decoding="async"
+            className="h-44 w-full object-cover sm:h-52"
+          />
+        </div>
         <FocusFlowLogo size={42} showWordmark subtitle="Web Workspace • Synced with Android" />
         <p className="text-sm leading-relaxed text-muted">
           FocusFlow Web connects directly to your existing PHP &amp; MySQL backend (`flow_backend`)
