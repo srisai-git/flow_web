@@ -91,6 +91,10 @@ export interface DashboardData {
   total_focus_minutes?: number;
   current_streak?: number;
   longest_streak?: number;
+  consistency_score?: number;
+  total_sessions_completed?: number;
+  active_focus_days?: number;
+  first_focus_date?: string | null;
   tasks_total?: number;
   tasks_completed?: number;
   pending_tasks?: TaskItem[];
@@ -266,9 +270,13 @@ export interface LogSessionRequest {
   session_type?: string;
   task_id?: number | null;
   tag?: string;
-  status?: 'completed' | 'abandoned';
+  activity_type?: string;
+  platform_source?: string;
+  status_reason?: string | null;
+  status?: 'completed' | 'abandoned' | 'incomplete';
   started_at?: string;
   completed_at?: string;
+  client_date?: string;
   session_uuid?: string;
 }
 
@@ -277,8 +285,17 @@ export interface LogSessionResponse {
   success?: boolean;
   message?: string;
   session_id?: number;
+  activity?: string;
+  activity_type?: string;
+  platform_source?: string;
+  status_reason?: string | null;
   duration_minutes?: number;
   today_total_minutes?: number;
+  consistency_score?: number;
+  current_streak?: number;
+  longest_streak?: number;
+  total_sessions?: number;
+  active_focus_days?: number;
 }
 
 export interface SessionsResponse {
@@ -415,6 +432,9 @@ export interface ProfileResponse {
     tasks_completed?: number;
     current_streak?: number;
     longest_streak?: number;
+    consistency_score?: number;
+    total_sessions_completed?: number;
+    active_focus_days?: number;
     [key: string]: unknown;
   };
   avatar?: string;

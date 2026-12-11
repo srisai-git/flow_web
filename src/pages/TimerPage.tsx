@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   Clock,
+  Droplets,
+  Footprints,
   Maximize2,
   Minimize2,
   Pause,
@@ -10,8 +13,10 @@ import {
   RotateCcw,
   ShieldAlert,
   SlidersHorizontal,
+  Utensils,
   Volume2,
   VolumeX,
+  Wind,
 } from 'lucide-react';
 import {
   Badge,
@@ -35,7 +40,7 @@ import { useAuth, useTimer, useToast } from '@/hooks';
 import { focusService, getErrorMessage, taskService } from '@/services';
 import type { TimerMode } from '@/store';
 import type { FocusSessionRecord, TaskItem } from '@/types';
-import { cn } from '@/utils';
+import { cn, getLocalClientDate, SMART_BREAK_MIN_MINUTES, type SmartBreakCategory } from '@/utils';
 
 const MODE_OPTIONS: Array<{ value: TimerMode; label: string }> = [
   { value: 'focus', label: 'Focus' },
@@ -44,6 +49,13 @@ const MODE_OPTIONS: Array<{ value: TimerMode; label: string }> = [
 ];
 
 const QUICK_FOCUS_PRESETS = [15, 25, 45, 60, 90] as const;
+
+const ACTIVITY_PRESETS = [
+  'Study / Exam Prep',
+  'Coding / Project',
+  'Reading',
+  'Assignment',
+] as const;
 
 const DISTRACTION_CATEGORIES = [
   'Social Media',
@@ -80,13 +92,27 @@ export function TimerPage() {
     isRunning,
     strictMode,
     soundEnabled,
+    smartMidBreaksEnabled,
+    extensionConnected,
+    hasSessionViolation,
+    violationReason,
+    selectedActivity,
     selectedTaskId,
     isSavingSession,
     distractionPrompt,
+    smartBreakPrompt,
+    isMidBreakActive,
+    midBreakRemainingSeconds,
     setStrictMode,
     setSoundEnabled,
+    setSmartMidBreaksEnabled,
+    setSelectedActivity,
     setSelectedTaskId,
     dismissDistractionPrompt,
+    takeMidBreak,
+    dismissSmartBreakPrompt,
+    resumeFromMidBreak,
+    requestSmartBreakNow,
     switchMode,
     startPause,
     reset,
@@ -114,9 +140,12 @@ export function TimerPage() {
   const [distractionCategory, setDistractionCategory] = useState<string>('Browser Tabs');
   const [isLoggingDistraction, setIsLoggingDistraction] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [extensionGuideOpen, setExtensionGuideOpen] = useState(false);
+  const [customActivityOpen, setCustomActivityOpen] = useState(false);
+  const [customActivityDraft, setCustomActivityDraft] = useState('');
 
   const timerCardRef = useRef<HTMLDivElement | null>(null);
-  const [todayPrefix] = useState(() => new Date().toISOString().slice(0, 10));
+  const [todayPrefix] = useState(() => getLocalClientDate());
 
   const loadTimerData = useCallback(async () => {
     if (!userId) return;
@@ -287,7 +316,7 @@ export function TimerPage() {
         render: (row) => (
           <div>
             <p className="font-semibold text-text capitalize">
-              {row.task_title || row.tag || row.session_type}
+              {row.activity_type || row.task_title || row.tag || row.session_type}
             </p>
             <p className="text-xs text-muted capitalize">{row.session_type}</p>
           </div>
@@ -307,7 +336,9 @@ export function TimerPage() {
         key: 'status',
         header: 'Status',
         render: (row) => (
-          <Badge variant={row.status === 'completed' ? 'success' : 'warning'}>{row.status}</Badge>
+          <Badge variant={row.status === 'completed' ? 'success' : 'warning'}>
+            {row.status === 'completed' ? 'Completed' : 'Interrupted'}
+          </Badge>
         ),
       },
       {
@@ -322,8 +353,43 @@ export function TimerPage() {
     [],
   );
 
+  const renderBreakCategoryIcon = (category: SmartBreakCategory) => {
+    switch (category) {
+      case 'hydration':
+        return <Droplets className="h-5 w-5 text-[#C4B5FD]" />;
+      case 'meal':
+        return <Utensils className="h-5 w-5 text-[#C4B5FD]" />;
+      case 'walk_stretch':
+      case 'stretch':
+      case 'walk':
+        return <Footprints className="h-5 w-5 text-[#C4B5FD]" />;
+      case 'mini_meditation':
+        return <Wind className="h-5 w-5 text-[#C4B5FD]" />;
+    }
+  };
+
   return (
     <div className="space-y-6">
+      {hasSessionViolation && strictMode && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/45 bg-amber-500/12 px-4 py-3 text-xs text-amber-200"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+            <div>
+              <p className="font-bold text-amber-300">
+                Strict Focus Violation Detected — Session Disqualified from Streak & Consistency
+              </p>
+              <p className="mt-0.5 text-amber-200/85">
+                {violationReason ||
+                  'You left the FocusFlow tab during Strict Focus. When this session finishes, it will log as incomplete.'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Main Timer Engine Card */}
         <div ref={timerCardRef} className="lg:col-span-7">
@@ -378,6 +444,91 @@ export function TimerPage() {
                 </Button>
               </div>
             </div>
+
+            {isMidBreakActive && (
+              <div className="w-full rounded-2xl border border-[#8B5CF6]/55 bg-[#070510] p-4 shadow-lg">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-bold tracking-[0.12em] text-[#A78BFA] uppercase">
+                      2-Min Micro-Break Active
+                    </p>
+                    <p className="mt-0.5 font-mono text-2xl font-extrabold text-white ff-tabular">
+                      {formatClock(midBreakRemainingSeconds)}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#94A3B8]">
+                      Focus timer paused. Stay in FocusFlow—Strict Mode stays enforced.
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    className="bg-[#7C3AED] text-white hover:bg-[#6D28D9]"
+                    onClick={resumeFromMidBreak}
+                  >
+                    Resume Focus
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Activity Category Selector */}
+            {mode === 'focus' && (
+              <div className="w-full space-y-2 text-center">
+                {isRunning ? (
+                  <div className="inline-flex items-center gap-2 rounded-full border border-[#8B5CF6]/45 bg-[#12101E] px-4 py-1.5 text-xs font-semibold text-[#C4B5FD]">
+                    <span>Focusing on: {selectedActivity}</span>
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-xs font-semibold text-muted">
+                      Select Focus Activity Tag
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {ACTIVITY_PRESETS.map((act) => {
+                        const active = selectedActivity === act;
+                        return (
+                          <button
+                            key={act}
+                            type="button"
+                            onClick={() => setSelectedActivity(act)}
+                            className={cn(
+                              'cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
+                              active
+                                ? 'border-[#8B5CF6] bg-[#7C3AED] text-white'
+                                : 'border-border bg-surface-variant/60 text-muted hover:text-text',
+                            )}
+                          >
+                            {act}
+                          </button>
+                        );
+                      })}
+                      {(() => {
+                        const isCustom = !ACTIVITY_PRESETS.includes(
+                          selectedActivity as (typeof ACTIVITY_PRESETS)[number],
+                        );
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCustomActivityDraft(isCustom ? selectedActivity : '');
+                              setCustomActivityOpen(true);
+                            }}
+                            className={cn(
+                              'cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
+                              isCustom
+                                ? 'border-[#8B5CF6] bg-[#7C3AED] text-white'
+                                : 'border-[#8B5CF6]/40 bg-[#12101E] text-[#C4B5FD] hover:border-[#8B5CF6]/70',
+                            )}
+                          >
+                            {isCustom ? selectedActivity : '+ Custom'}
+                          </button>
+                        );
+                      })()}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
 
             {/* Circular Countdown Display */}
             <div className="ff-dial-3d relative flex h-64 w-64 items-center justify-center rounded-full border border-border/80 bg-surface-variant/40">
@@ -460,6 +611,7 @@ export function TimerPage() {
               <Button
                 size="lg"
                 variant="primary"
+                disabled={isMidBreakActive}
                 onClick={startPause}
                 leftIcon={
                   isRunning ? (
@@ -470,7 +622,13 @@ export function TimerPage() {
                 }
                 className="min-w-[150px]"
               >
-                {isRunning ? 'Pause' : remainingSeconds < totalSeconds ? 'Resume' : 'Start Focus'}
+                {isMidBreakActive
+                  ? 'Micro-Break'
+                  : isRunning
+                    ? 'Pause'
+                    : remainingSeconds < totalSeconds
+                      ? 'Resume'
+                      : 'Start Focus'}
               </Button>
 
               <Button
@@ -478,7 +636,7 @@ export function TimerPage() {
                 variant="secondary"
                 onClick={completeNow}
                 isLoading={isSavingSession}
-                disabled={remainingSeconds === totalSeconds}
+                disabled={remainingSeconds === totalSeconds && !isMidBreakActive}
                 leftIcon={<CheckCircle2 className="h-4 w-4 text-success" />}
               >
                 Log Complete
@@ -488,12 +646,29 @@ export function TimerPage() {
                 size="lg"
                 variant="outline"
                 onClick={handleReset}
-                disabled={isSavingSession || (remainingSeconds === totalSeconds && !isRunning)}
+                disabled={
+                  isSavingSession ||
+                  (remainingSeconds === totalSeconds && !isRunning && !isMidBreakActive)
+                }
                 leftIcon={<RotateCcw className="h-4 w-4" />}
               >
                 Reset
               </Button>
             </div>
+
+            {mode === 'focus' &&
+              isRunning &&
+              !isMidBreakActive &&
+              !smartBreakPrompt &&
+              focusMinutes >= SMART_BREAK_MIN_MINUTES && (
+                <button
+                  type="button"
+                  onClick={requestSmartBreakNow}
+                  className="cursor-pointer rounded-full border border-[#8B5CF6]/45 bg-[#7C3AED]/15 px-4 py-1.5 text-xs font-semibold text-[#C4B5FD] transition-colors hover:bg-[#7C3AED]/25"
+                >
+                  Take Smart Break (2m)
+                </button>
+              )}
           </Card>
         </div>
 
@@ -542,6 +717,25 @@ export function TimerPage() {
               />
             </div>
 
+            {extensionConnected ? (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-[#10B981]/35 bg-[#10B981]/10 px-3 py-2 text-xs">
+                <span className="flex items-center gap-2 font-semibold text-[#10B981]">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  Extension Blocker Connected
+                </span>
+                <span className="text-[11px] text-[#10B981]/80">Auto-tab shield ready</span>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setExtensionGuideOpen(true)}
+                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#8B5CF6]/35 bg-[#070510] px-3 py-2 text-left text-xs text-[#C4B5FD] transition-colors hover:border-[#8B5CF6]/65 hover:bg-[#12101E]"
+              >
+                <span className="font-semibold">Install Extension for Auto-Tab Closing</span>
+                <span className="text-[11px] text-slate-400">Setup guide</span>
+              </button>
+            )}
+
             <Button
               variant="outline"
               size="sm"
@@ -554,6 +748,20 @@ export function TimerPage() {
             >
               Log a Distraction Manually
             </Button>
+
+            <div className="flex items-start justify-between gap-3 border-t border-border pt-4">
+              <div className="space-y-0.5">
+                <p className="text-sm font-bold text-text">Smart Mid-Session Breaks</p>
+                <p className="text-xs text-muted">
+                  Triggers 2-min hydration, meal-window, stretch, or reset prompts on 30m+ focus sprints.
+                </p>
+              </div>
+              <Switch
+                checked={smartMidBreaksEnabled}
+                onChange={setSmartMidBreaksEnabled}
+                aria-label="Toggle Smart Mid-Session Breaks"
+              />
+            </div>
           </Card>
         </div>
       </div>
@@ -645,8 +853,73 @@ export function TimerPage() {
             value={draftLong}
             onChange={(e) => setDraftLong(e.target.value)}
           />
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-variant/60 px-3.5 py-3">
+            <div>
+              <p className="text-sm font-semibold text-text">Smart Mid-Session Breaks</p>
+              <p className="text-xs text-muted">
+                Hydration, meal, stretch, and mini-meditation cues for 30m+ sessions
+              </p>
+            </div>
+            <Switch
+              checked={smartMidBreaksEnabled}
+              onChange={setSmartMidBreaksEnabled}
+              aria-label="Toggle Smart Mid-Session Breaks in settings"
+            />
+          </div>
         </div>
       </Modal>
+
+      {/* Dark Obsidian & Violet Smart Mid-Session Break Prompt Modal */}
+      {smartBreakPrompt && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="smart-break-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[#8B5CF6]/55 bg-[#070510] p-6 text-white shadow-2xl">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#8B5CF6]/45 bg-[#7C3AED]/20">
+                {renderBreakCategoryIcon(smartBreakPrompt.category)}
+              </div>
+              <div>
+                <p className="text-[11px] font-bold tracking-[0.12em] text-[#A78BFA] uppercase">
+                  Smart Mid-Session Break ({smartBreakPrompt.durationMinutes}m)
+                </p>
+                <h3 id="smart-break-title" className="text-lg font-extrabold text-white">
+                  {smartBreakPrompt.title}
+                </h3>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-[#8B5CF6]/25 bg-[#12101E] p-3.5">
+              <p className="text-sm leading-relaxed font-medium text-slate-100">
+                {smartBreakPrompt.message}
+              </p>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                {smartBreakPrompt.reason}
+              </p>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+              <Button
+                variant="primary"
+                className="flex-1 bg-[#7C3AED] text-white hover:bg-[#6D28D9]"
+                onClick={takeMidBreak}
+              >
+                Take 2-Min Break
+              </Button>
+              <Button
+                variant="outline"
+                className="flex-1 border-[#8B5CF6]/40 bg-[#12101E] text-[#C4B5FD] hover:bg-[#1B1730]"
+                onClick={dismissSmartBreakPrompt}
+              >
+                Dismiss / Keep Focusing
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Distraction Log Modal */}
       <Modal
@@ -698,6 +971,71 @@ export function TimerPage() {
         confirmLabel="Reset & Record"
         cancelLabel="Keep Focusing"
       />
+
+      <Modal
+        open={customActivityOpen}
+        onClose={() => setCustomActivityOpen(false)}
+        eyebrow="Focus Tag"
+        title="Custom Activity Name"
+        description="Tag your deep work block to track time breakdown by category."
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCustomActivityOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!customActivityDraft.trim()}
+              onClick={() => {
+                if (customActivityDraft.trim()) {
+                  setSelectedActivity(customActivityDraft.trim());
+                }
+                setCustomActivityOpen(false);
+              }}
+            >
+              Apply Tag
+            </Button>
+          </>
+        }
+      >
+        <Input
+          label="Activity Tag"
+          placeholder="e.g. System Design Prep"
+          value={customActivityDraft}
+          onChange={(e) => setCustomActivityDraft(e.target.value)}
+        />
+      </Modal>
+
+      <Modal
+        open={extensionGuideOpen}
+        onClose={() => setExtensionGuideOpen(false)}
+        eyebrow="Companion Extension (MV3)"
+        title="Load Flow Strict Focus Blocker"
+        description="Automatically close or redirect distracting websites like Instagram, YouTube, X, and Roblox in Chrome or Edge."
+        size="sm"
+        footer={
+          <Button variant="primary" onClick={() => setExtensionGuideOpen(false)}>
+            Got It
+          </Button>
+        }
+      >
+        <ol className="space-y-2.5 text-xs leading-relaxed text-muted">
+          <li>
+            1. Open <span className="font-mono text-text">chrome://extensions</span> or{' '}
+            <span className="font-mono text-text">edge://extensions</span> in your browser.
+          </li>
+          <li>
+            2. Toggle <span className="font-semibold text-text">Developer mode</span> ON in the
+            top-right corner.
+          </li>
+          <li>
+            3. Click <span className="font-semibold text-text">Load unpacked</span> and select the{' '}
+            <span className="font-mono text-text">flow_blocker_extension</span> folder inside{' '}
+            <span className="font-mono text-text">FocusFlow_Web</span>, then refresh this page.
+          </li>
+        </ol>
+      </Modal>
     </div>
   );
 }

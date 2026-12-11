@@ -1,10 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Bell, Flame, Menu, Moon, Sun, Timer } from 'lucide-react';
+import { Bell, Menu, Moon, Sun, Timer } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, GrootAvatar } from '@/components';
-import { useAppStore, useAuth, useTimer } from '@/hooks';
+import { useAppStore, useTimer } from '@/hooks';
 import { ROUTES } from '@/routes/paths';
-import { habitService } from '@/services';
 import { SignOutButton } from './SignOutButton';
 
 const routeTitles: Array<{ prefix: string; eyebrow: string; title: string }> = [
@@ -31,36 +29,8 @@ export function Navbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { themeMode, setThemeMode } = useAppStore();
-  const { user } = useAuth();
   const { isRunning: timerRunning, remainingSeconds: timerSeconds } = useTimer();
-  const userId = user?.id ?? 0;
-  const [streakDays, setStreakDays] = useState<number | null>(null);
   const meta = resolvePageMeta(pathname);
-
-  useEffect(() => {
-    if (!userId) return;
-    let active = true;
-
-    const fetchStreak = () => {
-      habitService
-        .getStreak(userId)
-        .then((res) => {
-          if (active && res.data) {
-            setStreakDays(Number(res.data.current_streak ?? 0));
-          }
-        })
-        .catch(() => {
-          // Keep previous streak state on transient network failure
-        });
-    };
-
-    fetchStreak();
-    window.addEventListener('ff:workspace-updated', fetchStreak);
-    return () => {
-      active = false;
-      window.removeEventListener('ff:workspace-updated', fetchStreak);
-    };
-  }, [userId]);
 
   const toggleTheme = () => {
     setThemeMode(themeMode === 'dark' ? 'light' : 'dark');
@@ -102,16 +72,6 @@ export function Navbar({ onOpenMenu }: { onOpenMenu: () => void }) {
             </span>
           </button>
         )}
-
-        <button
-          type="button"
-          onClick={() => navigate(ROUTES.INSIGHTS)}
-          className="hidden cursor-pointer items-center gap-1.5 rounded-xl border border-warning/35 bg-warning/12 px-2.5 py-1.5 text-xs font-bold text-warning transition-colors hover:bg-warning/20 sm:inline-flex"
-          title="Active productivity streak"
-        >
-          <Flame className="h-3.5 w-3.5" />
-          <span className="ff-tabular">{streakDays !== null ? `${streakDays}d` : '—'}</span>
-        </button>
 
         <Button
           variant="outline"

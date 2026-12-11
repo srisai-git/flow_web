@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "Flow Strict Focus Blocker",
+  "version": "1.0.0",
+  "description": "Companion blocker for FocusFlow Web that closes or redirects distracting tabs while Strict Focus Mode is active.",
+  "permissions": [
+    "tabs",
+    "storage",
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Flow Strict Focus Blocker"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost:*/*",
+        "http://127.0.0.1:*/*",
+        "https://*.focusflow.app/*",
+        "https://*.vercel.app/*",
+        "https://*.netlify.app/*",
+        "https://*.github.io/*"
+      ],
+      "js": [
+        "content_bridge.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "blocked.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+}

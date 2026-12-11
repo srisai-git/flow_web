@@ -10,6 +10,7 @@ export const STORAGE_KEYS = {
   SESSION: 'focusflow_user_session',
   THEME: 'focusflow_theme_mode',
   TOKEN: 'focusflow_auth_token',
+  SMART_MID_BREAKS: 'focusflow_smart_mid_breaks_enabled',
 } as const;
 
 export const AUTH_EVENTS = {

@@ -23,6 +23,7 @@ import {
   CardTitle,
   ConfirmDialog,
   Input,
+  MeditoFocusStats,
   Skeleton,
   StatCard,
   Switch,
@@ -111,10 +112,46 @@ export function ProfilePage() {
       .finally(() => {
         if (active) setIsLoading(false);
       });
+
+    const handleStatsEvent = (evt: Event) => {
+      const detail = (evt as CustomEvent<Record<string, unknown>>).detail;
+      if (!detail || !active) return;
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              stats: {
+                ...(prev.stats ?? {}),
+                consistency_score: Number(detail.consistency_score ?? prev.stats?.consistency_score ?? 0),
+                current_streak: Number(detail.current_streak ?? prev.stats?.current_streak ?? 0),
+                longest_streak: Number(detail.longest_streak ?? prev.stats?.longest_streak ?? 0),
+                total_sessions_completed: Number(
+                  detail.total_sessions_completed ?? prev.stats?.total_sessions_completed ?? 0,
+                ),
+                active_focus_days: Number(detail.active_focus_days ?? prev.stats?.active_focus_days ?? 0),
+              },
+            }
+          : prev,
+      );
+    };
+
+    const handleRefresh = () => {
+      if (active) {
+        void loadProfile();
+      }
+    };
+
+    window.addEventListener('ff:focus-stats-updated', handleStatsEvent);
+    window.addEventListener('ff:workspace-updated', handleRefresh);
+    window.addEventListener('focus', handleRefresh);
+
     return () => {
       active = false;
+      window.removeEventListener('ff:focus-stats-updated', handleStatsEvent);
+      window.removeEventListener('ff:workspace-updated', handleRefresh);
+      window.removeEventListener('focus', handleRefresh);
     };
-  }, [userId]);
+  }, [loadProfile, userId]);
 
   const handleSavePreferences = async () => {
     if (!userId) return;
@@ -241,27 +278,37 @@ export function ProfilePage() {
 
       {/* Stats */}
       {stats && (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <StatCard
-            label="Total Focus Time"
-            value={`${Math.floor(Number(stats.total_focus_minutes ?? 0) / 60)}h ${Number(stats.total_focus_minutes ?? 0) % 60}m`}
-            icon={<Hourglass className="h-4 w-4" />}
-            accent="cyan"
+        <>
+          <MeditoFocusStats
+            consistencyScore={Number(stats.consistency_score ?? 0)}
+            currentStreak={Number(stats.current_streak ?? 0)}
+            longestStreak={Number(stats.longest_streak ?? 0)}
+            totalSessions={Number(stats.total_sessions_completed ?? 0)}
+            activeFocusDays={Number(stats.active_focus_days ?? 0)}
           />
-          <StatCard
-            label="Current Streak"
-            value={`${Number(stats.current_streak ?? 0)}d`}
-            subtext={`Longest: ${Number(stats.longest_streak ?? 0)}d`}
-            icon={<Flame className="h-4 w-4" />}
-            accent="warning"
-          />
-          <StatCard
-            label="Tasks Completed"
-            value={Number(stats.tasks_completed ?? 0)}
-            icon={<Sparkles className="h-4 w-4" />}
-            accent="success"
-          />
-        </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <StatCard
+              label="Total Focus Time"
+              value={`${Math.floor(Number(stats.total_focus_minutes ?? 0) / 60)}h ${Number(stats.total_focus_minutes ?? 0) % 60}m`}
+              icon={<Hourglass className="h-4 w-4" />}
+              accent="cyan"
+            />
+            <StatCard
+              label="Active Focus Days"
+              value={Number(stats.active_focus_days ?? 0)}
+              subtext={`Current Streak: ${Number(stats.current_streak ?? 0)}d`}
+              icon={<Flame className="h-4 w-4" />}
+              accent="warning"
+            />
+            <StatCard
+              label="Tasks Completed"
+              value={Number(stats.tasks_completed ?? 0)}
+              icon={<Sparkles className="h-4 w-4" />}
+              accent="success"
+            />
+          </div>
+        </>
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">

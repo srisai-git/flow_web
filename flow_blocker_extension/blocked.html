@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Blocked by Flow Strict Focus Mode</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: radial-gradient(circle at top, #171033 0%, #070510 58%);
+        color: #f1f5f9;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 480px;
+        border-radius: 22px;
+        border: 1px solid rgba(139, 92, 246, 0.42);
+        background: rgba(13, 10, 24, 0.96);
+        padding: 32px 28px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+        text-align: center;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border-radius: 999px;
+        border: 1px solid rgba(139, 92, 246, 0.4);
+        background: rgba(124, 58, 237, 0.16);
+        color: #c4b5fd;
+        padding: 6px 14px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 18px 0 8px;
+        font-size: 24px;
+        line-height: 1.25;
+        font-weight: 800;
+        color: #ffffff;
+      }
+      .desc {
+        margin: 0 auto 20px;
+        max-width: 380px;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #94a3b8;
+      }
+      .meta {
+        border-radius: 14px;
+        border: 1px solid rgba(139, 92, 246, 0.25);
+        background: #070510;
+        padding: 14px 16px;
+        margin-bottom: 22px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        text-align: left;
+      }
+      .meta-label {
+        font-size: 11px;
+        color: #94a3b8;
+        margin: 0;
+      }
+      .meta-value {
+        margin: 4px 0 0;
+        font-size: 14px;
+        font-weight: 700;
+        color: #c4b5fd;
+        word-break: break-word;
+      }
+      .meta-value.green {
+        color: #10b981;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      button {
+        flex: 1;
+        min-width: 160px;
+        cursor: pointer;
+        border-radius: 12px;
+        padding: 12px 16px;
+        font-size: 13px;
+        font-weight: 700;
+        border: 1px solid transparent;
+        transition: opacity 0.15s ease;
+      }
+      button:hover {
+        opacity: 0.92;
+      }
+      .btn-primary {
+        background: #7c3aed;
+        color: #ffffff;
+      }
+      .btn-secondary {
+        background: #12101e;
+        border-color: rgba(139, 92, 246, 0.35);
+        color: #c4b5fd;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="badge">Strict Focus Shield</div>
+      <h1>Blocked by Flow Strict Focus Mode</h1>
+      <p class="desc">
+        This distracting site was intercepted to protect your deep work session and consistency
+        score.
+      </p>
+
+      <div class="meta">
+        <div>
+          <p class="meta-label">Blocked Domain</p>
+          <p class="meta-value" id="blocked-domain">Distracting site</p>
+        </div>
+        <div>
+          <p class="meta-label">Category / Remaining</p>
+          <p class="meta-value green" id="blocked-meta">Strict Active</p>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn-primary" id="return-btn">Return to FocusFlow</button>
+        <button type="button" class="btn-secondary" id="close-btn">Close This Tab</button>
+      </div>
+    </main>
+    <script src="blocked.js"></script>
+  </body>
+</html>

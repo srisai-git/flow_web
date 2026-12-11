@@ -57,7 +57,10 @@ export interface FocusSessionRecord {
   duration_minutes: number;
   session_type: string;
   tag?: string;
-  status: 'completed' | 'abandoned';
+  activity_type?: string;
+  platform_source?: string;
+  status_reason?: string | null;
+  status: 'completed' | 'abandoned' | 'incomplete';
   started_at: string;
   completed_at?: string | null;
   created_at?: string;
@@ -75,10 +78,14 @@ export interface DistractionLogItem {
 }
 
 export interface StreakData {
-  user_id: number;
+  user_id?: number;
   current_streak: number;
   longest_streak: number;
-  total_active_days: number;
+  consistency_score?: number;
+  total_sessions_completed?: number;
+  active_focus_days?: number;
+  total_active_days?: number;
+  first_focus_date?: string | null;
   last_active_date: string | null;
 }
 

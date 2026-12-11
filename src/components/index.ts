@@ -2,6 +2,8 @@
 export { FocusFlowLogo } from './brand/FocusFlowLogo';
 export { GrootAvatar } from './brand/GrootAvatar';
 export { FocusShieldBadge } from './brand/FocusShieldBadge';
+export { FocusActivityCard } from './brand/FocusActivityCard';
+export { MeditoFocusStats } from './brand/MeditoFocusStats';
 
 // UI primitives
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from './ui/Button';

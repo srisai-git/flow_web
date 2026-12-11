@@ -9,6 +9,7 @@ import type {
   ToggleHabitRequest,
   UpdateStreakRequest,
 } from '@/types';
+import { getLocalClientDate } from '@/utils';
 import { apiClient } from './apiClient';
 
 function toBoolean(value: unknown): boolean {
@@ -86,7 +87,7 @@ export const habitService = {
 
   async getStreak(userId: number): Promise<StreakResponse> {
     const { data } = await apiClient.get<StreakResponse>('streaks.php', {
-      params: { user_id: userId },
+      params: { user_id: userId, client_date: getLocalClientDate() },
     });
     return data;
   },

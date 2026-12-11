@@ -6,7 +6,6 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  Flame,
   Hourglass,
   Play,
   RefreshCw,
@@ -26,6 +25,8 @@ import {
   DashboardSkeleton,
   DataTable,
   EmptyState,
+  FocusActivityCard,
+  MeditoFocusStats,
   PriorityBadge,
   StatCard,
   type TableColumn,
@@ -89,7 +90,7 @@ export function DashboardPage() {
         const [dashResult, insightsResult, sessionsResult] = await Promise.allSettled([
           dashboardService.getDashboard(userId),
           insightsService.getInsights(userId),
-          focusService.getRecentSessions(userId, 8),
+          focusService.getRecentSessions(userId, 30),
         ]);
 
         if (dashResult.status === 'fulfilled') {
@@ -123,7 +124,7 @@ export function DashboardPage() {
     Promise.allSettled([
       dashboardService.getDashboard(userId),
       insightsService.getInsights(userId),
-      focusService.getRecentSessions(userId, 8),
+      focusService.getRecentSessions(userId, 30),
     ]).then(([dashResult, insightsResult, sessionsResult]) => {
       if (!active) return;
 
@@ -148,10 +149,43 @@ export function DashboardPage() {
       setIsRefreshing(false);
     });
 
+    const handleStatsEvent = (evt: Event) => {
+      const detail = (evt as CustomEvent<Record<string, unknown>>).detail;
+      if (!detail || !active) return;
+      setDashboard((prev) =>
+        prev
+          ? {
+              ...prev,
+              consistency_score: Number(detail.consistency_score ?? prev.consistency_score ?? 0),
+              current_streak: Number(detail.current_streak ?? prev.current_streak ?? 0),
+              streak_days: Number(detail.current_streak ?? prev.streak_days ?? 0),
+              longest_streak: Number(detail.longest_streak ?? prev.longest_streak ?? 0),
+              total_sessions_completed: Number(
+                detail.total_sessions_completed ?? prev.total_sessions_completed ?? 0,
+              ),
+              active_focus_days: Number(detail.active_focus_days ?? prev.active_focus_days ?? 0),
+            }
+          : prev,
+      );
+    };
+
+    const handleWorkspaceRefresh = () => {
+      if (active) {
+        void loadWorkspace(true);
+      }
+    };
+
+    window.addEventListener('ff:focus-stats-updated', handleStatsEvent);
+    window.addEventListener('ff:workspace-updated', handleWorkspaceRefresh);
+    window.addEventListener('focus', handleWorkspaceRefresh);
+
     return () => {
       active = false;
+      window.removeEventListener('ff:focus-stats-updated', handleStatsEvent);
+      window.removeEventListener('ff:workspace-updated', handleWorkspaceRefresh);
+      window.removeEventListener('focus', handleWorkspaceRefresh);
     };
-  }, [userId]);
+  }, [loadWorkspace, userId]);
 
   const handleToggleTask = async (taskId: number) => {
     if (!userId || !dashboard || togglingTaskIds[taskId]) return;
@@ -298,7 +332,9 @@ export function DashboardPage() {
         header: 'Status',
         render: (row) => (
           <Badge variant={row.status === 'completed' ? 'success' : 'warning'}>
-            {row.status === 'completed' ? 'Completed' : 'Abandoned'}
+            {row.status === 'completed'
+              ? 'Completed'
+              : 'Interrupted'}
           </Badge>
         ),
       },
@@ -365,8 +401,15 @@ export function DashboardPage() {
   const progressPercent = Math.round(progressRatio * 100);
   const remainingMinutes = Math.max(0, focusGoalMinutes - focusMinutesToday);
 
-  const streakDays = Number(dashboard?.streak_days ?? insights?.current_streak_days ?? 0);
+  const streakDays = Number(
+    dashboard?.current_streak ?? dashboard?.streak_days ?? insights?.current_streak_days ?? 0,
+  );
   const longestStreak = Number(dashboard?.longest_streak ?? insights?.longest_streak_days ?? 0);
+  const consistencyScore = Number(dashboard?.consistency_score ?? 0);
+  const totalSessionsCompleted = Number(
+    dashboard?.total_sessions_completed ?? insights?.total_sessions ?? 0,
+  );
+  const activeFocusDays = Number(dashboard?.active_focus_days ?? 0);
   const pendingTasksCount = Number(dashboard?.pending_task_count ?? 0);
   const completedTasksCount = Number(dashboard?.completed_task_count ?? 0);
   const totalHabitsCompleted = Number(dashboard?.total_habits_completed ?? 0);
@@ -437,15 +480,6 @@ export function DashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setStreakModalOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-warning/35 bg-warning/12 px-3 py-2 text-xs font-bold text-warning transition-colors hover:bg-warning/20"
-          >
-            <Flame className="h-4 w-4" />
-            <span className="ff-tabular">{streakDays}d Streak</span>
-          </button>
-
           <Button
             variant="outline"
             size="sm"
@@ -466,6 +500,18 @@ export function DashboardPage() {
           </Button>
         </div>
       </div>
+
+      {/* Focus-Only Consistency & Streak Stats */}
+      <MeditoFocusStats
+        consistencyScore={consistencyScore}
+        currentStreak={streakDays}
+        longestStreak={longestStreak}
+        totalSessions={totalSessionsCompleted}
+        activeFocusDays={activeFocusDays}
+        onDetailsClick={() => setStreakModalOpen(true)}
+      />
+
+      <FocusActivityCard sessions={recentSessions} />
 
       {/* Hero Row: Focus Readiness + Streak & Peak Window Summary */}
       <div className="grid gap-4 lg:grid-cols-3">
@@ -579,17 +625,21 @@ export function DashboardPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-xl border border-border bg-surface-variant/60 p-3">
-              <p className="text-[11px] font-semibold text-muted">Current Streak</p>
-              <p className="mt-1 text-lg font-extrabold text-warning ff-tabular">{streakDays} days</p>
+              <p className="text-[11px] font-semibold text-muted">Consistency Score</p>
+              <p className="mt-1 text-lg font-extrabold text-[#10B981] ff-tabular">
+                {consistencyScore}%
+              </p>
             </div>
             <div className="rounded-xl border border-border bg-surface-variant/60 p-3">
-              <p className="text-[11px] font-semibold text-muted">Longest Streak</p>
-              <p className="mt-1 text-lg font-extrabold text-text ff-tabular">{longestStreak} days</p>
-            </div>
-            <div className="rounded-xl border border-border bg-surface-variant/60 p-3">
-              <p className="text-[11px] font-semibold text-muted">Lifetime Focus</p>
+              <p className="text-[11px] font-semibold text-muted">Total Sessions</p>
               <p className="mt-1 text-lg font-extrabold text-text ff-tabular">
-                {Math.floor(totalFocusMinutes / 60)}h {totalFocusMinutes % 60}m
+                {totalSessionsCompleted}
+              </p>
+            </div>
+            <div className="rounded-xl border border-border bg-surface-variant/60 p-3">
+              <p className="text-[11px] font-semibold text-muted">Current Streak</p>
+              <p className="mt-1 text-lg font-extrabold text-primary-light ff-tabular">
+                {streakDays} days
               </p>
             </div>
             <div className="rounded-xl border border-border bg-surface-variant/60 p-3">
@@ -835,9 +885,10 @@ export function DashboardPage() {
       <StreakModal
         open={streakModalOpen}
         onClose={() => setStreakModalOpen(false)}
+        consistencyScore={consistencyScore}
         currentStreak={streakDays}
         longestStreak={longestStreak}
-        habitsCompleted={totalHabitsCompleted}
+        totalSessions={totalSessionsCompleted}
         totalFocusMinutes={totalFocusMinutes}
       />
     </div>

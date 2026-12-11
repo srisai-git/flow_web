@@ -10,7 +10,7 @@ import type {
   UserProfile,
   WorkspaceResponse,
 } from '@/types';
-import { resolveImageUrl } from '@/utils';
+import { getLocalClientDate, resolveImageUrl } from '@/utils';
 import { apiClient } from './apiClient';
 
 function normalizeProfileResponse(res: ProfileResponse): ProfileResponse {
@@ -32,10 +32,25 @@ function normalizeProfileResponse(res: ProfileResponse): ProfileResponse {
       }
     : undefined;
 
+  const rawRecord = (res.data && typeof res.data === 'object' ? res.data : {}) as Record<string, unknown>;
+  const rawStats = (res.stats ?? {}) as Record<string, unknown>;
+  const mergedStats = {
+    total_focus_minutes: Number(rawStats.total_focus_minutes ?? rawRecord.total_focus_minutes ?? 0),
+    tasks_completed: Number(rawStats.tasks_completed ?? rawRecord.completed_tasks_count ?? 0),
+    current_streak: Number(rawStats.current_streak ?? rawRecord.current_streak ?? 0),
+    longest_streak: Number(rawStats.longest_streak ?? rawRecord.longest_streak ?? 0),
+    consistency_score: Number(rawStats.consistency_score ?? rawRecord.consistency_score ?? 0),
+    total_sessions_completed: Number(
+      rawStats.total_sessions_completed ?? rawRecord.total_sessions_completed ?? 0,
+    ),
+    active_focus_days: Number(rawStats.active_focus_days ?? rawRecord.active_focus_days ?? 0),
+  };
+
   return {
     ...res,
     avatar_url: resolvedAvatarUrl || res.avatar_url,
     user: normalizedUser,
+    stats: mergedStats,
   };
 }
 
@@ -51,7 +66,7 @@ function appendIfDefined(formData: FormData, key: string, value: unknown): void 
 export const profileService = {
   async getProfile(userId: number): Promise<ProfileResponse> {
     const { data } = await apiClient.get<ProfileResponse>('get_profile.php', {
-      params: { user_id: userId },
+      params: { user_id: userId, client_date: getLocalClientDate() },
     });
     return normalizeProfileResponse(data);
   },

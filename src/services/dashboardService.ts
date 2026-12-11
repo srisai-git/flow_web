@@ -5,7 +5,7 @@ import type {
   HealthCheckResponse,
   TaskItem,
 } from '@/types';
-import { resolveImageUrl } from '@/utils';
+import { getLocalClientDate, resolveImageUrl } from '@/utils';
 import { apiClient } from './apiClient';
 
 function toBoolean(value: unknown): boolean {
@@ -66,7 +66,11 @@ function normalizeDashboard(res: DashboardResponse): DashboardResponse {
       pending_task_count: Number(payload.pending_task_count ?? 0),
       completed_task_count: Number(payload.completed_task_count ?? payload.tasks_completed ?? 0),
       streak_days: Number(payload.streak_days ?? payload.current_streak ?? 0),
+      current_streak: Number(payload.current_streak ?? payload.streak_days ?? 0),
       longest_streak: Number(payload.longest_streak ?? 0),
+      consistency_score: Number(payload.consistency_score ?? 0),
+      total_sessions_completed: Number(payload.total_sessions_completed ?? 0),
+      active_focus_days: Number(payload.active_focus_days ?? 0),
       total_habits_completed: Number(payload.total_habits_completed ?? 0),
       total_focus_minutes: Number(payload.total_focus_minutes ?? 0),
       priority_tasks: priorityTasks,
@@ -94,7 +98,7 @@ export const dashboardService = {
 
   async getDashboard(userId: number): Promise<DashboardResponse> {
     const { data } = await apiClient.get<DashboardResponse>('get_dashboard.php', {
-      params: { user_id: userId },
+      params: { user_id: userId, client_date: getLocalClientDate() },
     });
     return normalizeDashboard(data);
   },

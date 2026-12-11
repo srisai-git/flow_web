@@ -8,15 +8,20 @@ import type {
   LogSessionResponse,
   SessionsResponse,
 } from '@/types';
+import { getLocalClientDate } from '@/utils';
 import { apiClient } from './apiClient';
 
 function normalizeSession(raw: FocusSessionRecord): FocusSessionRecord {
+  const activityLabel = raw.activity_type || raw.tag || 'Study / Exam Prep';
   return {
     ...raw,
     id: Number(raw.id),
     user_id: Number(raw.user_id),
     task_id: raw.task_id != null ? Number(raw.task_id) : null,
     duration_minutes: Number(raw.duration_minutes ?? 0),
+    activity_type: activityLabel,
+    platform_source: raw.platform_source || 'Android',
+    status_reason: raw.status_reason ?? null,
   };
 }
 
@@ -31,7 +36,14 @@ function normalizeDistraction(raw: DistractionLogItem): DistractionLogItem {
 
 export const focusService = {
   async logSession(payload: LogSessionRequest): Promise<LogSessionResponse> {
-    const { data } = await apiClient.post<LogSessionResponse>('log_session.php', payload);
+    const resolvedActivity = payload.activity_type || payload.tag || 'Study / Exam Prep';
+    const { data } = await apiClient.post<LogSessionResponse>('log_session.php', {
+      client_date: payload.client_date ?? getLocalClientDate(),
+      activity_type: resolvedActivity,
+      tag: resolvedActivity,
+      platform_source: payload.platform_source ?? 'Web',
+      ...payload,
+    });
     return data;
   },
 
