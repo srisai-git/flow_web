@@ -25,6 +25,7 @@ import {
   DashboardSkeleton,
   DataTable,
   EmptyState,
+  FlowGardenCard,
   FocusActivityCard,
   MeditoFocusStats,
   PriorityBadge,
@@ -157,6 +158,24 @@ export function DashboardPage() {
           ? {
               ...prev,
               consistency_score: Number(detail.consistency_score ?? prev.consistency_score ?? 0),
+              trees_grown: Number(detail.trees_grown ?? prev.trees_grown ?? 0),
+              trees_withered: Number(detail.trees_withered ?? prev.trees_withered ?? 0),
+              today_focus_minutes: Number(
+                detail.today_focus_minutes ?? prev.today_focus_minutes ?? 0,
+              ),
+              today_tree_stage: Number(detail.today_tree_stage ?? prev.today_tree_stage ?? 0),
+              today_stems_count: Number(detail.today_stems_count ?? prev.today_stems_count ?? 0),
+              today_branches_count: Number(
+                detail.today_branches_count ?? prev.today_branches_count ?? 0,
+              ),
+              today_leaves_count: Number(detail.today_leaves_count ?? prev.today_leaves_count ?? 0),
+              today_fruits_count: Number(detail.today_fruits_count ?? prev.today_fruits_count ?? 0),
+              today_withered_count: Number(
+                detail.today_withered_count ?? prev.today_withered_count ?? 0,
+              ),
+              daily_forest: Array.isArray(detail.daily_forest)
+                ? (detail.daily_forest as DashboardData['daily_forest'])
+                : prev.daily_forest,
               current_streak: Number(detail.current_streak ?? prev.current_streak ?? 0),
               streak_days: Number(detail.current_streak ?? prev.streak_days ?? 0),
               longest_streak: Number(detail.longest_streak ?? prev.longest_streak ?? 0),
@@ -409,6 +428,15 @@ export function DashboardPage() {
   const totalSessionsCompleted = Number(
     dashboard?.total_sessions_completed ?? insights?.total_sessions ?? 0,
   );
+  const treesGrown = Number(dashboard?.trees_grown ?? totalSessionsCompleted);
+  const treesWithered = Number(
+    dashboard?.trees_withered ??
+      recentSessions.filter(
+        (s) =>
+          !(s.session_type || '').toLowerCase().includes('break') &&
+          (s.tree_status === 'withered' || s.status !== 'completed'),
+      ).length,
+  );
   const activeFocusDays = Number(dashboard?.active_focus_days ?? 0);
   const pendingTasksCount = Number(dashboard?.pending_task_count ?? 0);
   const completedTasksCount = Number(dashboard?.completed_task_count ?? 0);
@@ -501,14 +529,25 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* Focus-Only Consistency & Streak Stats */}
+      {/* Focus-Only Garden & Streak Stats */}
       <MeditoFocusStats
         consistencyScore={consistencyScore}
+        treesGrown={treesGrown}
+        treesWithered={treesWithered}
         currentStreak={streakDays}
         longestStreak={longestStreak}
         totalSessions={totalSessionsCompleted}
         activeFocusDays={activeFocusDays}
         onDetailsClick={() => setStreakModalOpen(true)}
+        onTreesGrownClick={() => navigate(ROUTES.GARDEN)}
+      />
+
+      <FlowGardenCard
+        sessions={recentSessions}
+        serverDailyForest={dashboard?.daily_forest}
+        treesGrown={treesGrown}
+        treesWithered={treesWithered}
+        onOpenGarden={() => navigate(ROUTES.GARDEN)}
       />
 
       <FocusActivityCard sessions={recentSessions} />
@@ -624,12 +663,16 @@ export function DashboardPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl border border-border bg-surface-variant/60 p-3">
-              <p className="text-[11px] font-semibold text-muted">Consistency Score</p>
+            <button
+              type="button"
+              onClick={() => navigate(ROUTES.GARDEN)}
+              className="cursor-pointer rounded-xl border border-[#10B981]/30 bg-surface-variant/60 p-3 text-left transition-colors hover:border-[#10B981]/60 hover:bg-[#10B981]/10"
+            >
+              <p className="text-[11px] font-semibold text-muted">Trees Grown</p>
               <p className="mt-1 text-lg font-extrabold text-[#10B981] ff-tabular">
-                {consistencyScore}%
+                {treesGrown}
               </p>
-            </div>
+            </button>
             <div className="rounded-xl border border-border bg-surface-variant/60 p-3">
               <p className="text-[11px] font-semibold text-muted">Total Sessions</p>
               <p className="mt-1 text-lg font-extrabold text-text ff-tabular">
@@ -886,6 +929,8 @@ export function DashboardPage() {
         open={streakModalOpen}
         onClose={() => setStreakModalOpen(false)}
         consistencyScore={consistencyScore}
+        treesGrown={treesGrown}
+        treesWithered={treesWithered}
         currentStreak={streakDays}
         longestStreak={longestStreak}
         totalSessions={totalSessionsCompleted}

@@ -15,6 +15,14 @@ import {
 import { getCustomBlockedSites } from '@/utils/distractingSites';
 import { TimerContext, type LiveFocusStats, type TimerMode } from './timerContext';
 
+function resolveTreeVariantByDuration(durationMinutes: number): string {
+  if (durationMinutes < 15) return 'bush';
+  if (durationMinutes < 30) return 'pine';
+  if (durationMinutes < 45) return 'oak';
+  if (durationMinutes < 60) return 'sakura';
+  return 'ancient';
+}
+
 function toSqlDateTime(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
@@ -208,15 +216,37 @@ export function TimerProvider({ children }: { children: ReactNode }) {
           completed_at: toSqlDateTime(completedAt),
           client_date: getLocalClientDate(completedAt),
           session_uuid: sessionUuidRef.current,
+          tree_status: status === 'completed' ? 'grown' : 'withered',
+          tree_type: resolveTreeVariantByDuration(durationMinutes),
         });
 
         if (
           res.consistency_score !== undefined ||
+          res.trees_grown !== undefined ||
           res.current_streak !== undefined ||
           res.longest_streak !== undefined
         ) {
           const nextStats: LiveFocusStats = {
             consistency_score: Number(res.consistency_score ?? 0),
+            trees_grown: Number(res.trees_grown ?? res.total_sessions ?? 0),
+            trees_withered: Number(res.trees_withered ?? 0),
+            stems_count: Number(res.stems_count ?? 0),
+            branches_count: Number(res.branches_count ?? 0),
+            leaves_count: Number(res.leaves_count ?? 0),
+            fruits_count: Number(res.fruits_count ?? 0),
+            today_focus_minutes: Number(res.today_focus_minutes ?? 0),
+            today_tree_stage: Number(res.today_tree_stage ?? 0),
+            today_tree_stage_label: res.today_tree_stage_label ?? 'Ready to Sprout',
+            today_stems_count: Number(res.today_stems_count ?? 0),
+            today_branches_count: Number(res.today_branches_count ?? 0),
+            today_leaves_count: Number(res.today_leaves_count ?? 0),
+            today_fruits_count: Number(res.today_fruits_count ?? 0),
+            today_withered_count: Number(res.today_withered_count ?? 0),
+            daily_forest: Array.isArray(res.daily_forest) ? res.daily_forest : undefined,
+            total_completed_minutes: Number(res.total_completed_minutes ?? 0),
+            stem_segments: Number(res.stem_segments ?? 0),
+            leaf_clusters: Number(res.leaf_clusters ?? 0),
+            withered_count: Number(res.withered_count ?? res.trees_withered ?? 0),
             current_streak: Number(res.current_streak ?? 0),
             longest_streak: Number(res.longest_streak ?? 0),
             total_sessions_completed: Number(res.total_sessions ?? 0),
@@ -231,9 +261,9 @@ export function TimerProvider({ children }: { children: ReactNode }) {
         if (status === 'incomplete') {
           showToast({
             variant: 'warning',
-            title: 'Session logged as incomplete',
+            title: 'Your tree withered',
             description:
-              'Strict Focus violation prevented Streak & Consistency Score from updating.',
+              'Strict Focus violation logged as incomplete — no healthy tree was added.',
           });
         } else {
           showToast({

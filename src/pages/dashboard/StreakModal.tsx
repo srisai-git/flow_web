@@ -1,11 +1,13 @@
-import { Calendar, CheckCircle2, Flame, Hourglass, Share2, TrendingUp } from 'lucide-react';
+import { Calendar, CheckCircle2, Flame, Hourglass, Share2, TreePine } from 'lucide-react';
 import { Button, Modal } from '@/components';
 import { useToast } from '@/hooks';
 
 interface StreakModalProps {
   open: boolean;
   onClose: () => void;
-  consistencyScore: number;
+  consistencyScore?: number;
+  treesGrown?: number;
+  treesWithered?: number;
   currentStreak: number;
   longestStreak: number;
   totalSessions: number;
@@ -15,28 +17,30 @@ interface StreakModalProps {
 export function StreakModal({
   open,
   onClose,
-  consistencyScore,
+  treesGrown,
+  treesWithered = 0,
   currentStreak,
   longestStreak,
   totalSessions,
   totalFocusMinutes,
 }: StreakModalProps) {
   const { showToast } = useToast();
+  const safeTreesGrown = treesGrown ?? totalSessions;
 
   const totalHours = Math.floor(totalFocusMinutes / 60);
   const totalMins = totalFocusMinutes % 60;
 
   const handleShare = async () => {
-    const shareText = `I'm at ${consistencyScore}% focus consistency with a ${currentStreak}-day deep focus streak (${totalSessions} sessions) on FocusFlow!`;
+    const shareText = `I've grown ${safeTreesGrown} healthy trees with a ${currentStreak}-day deep focus streak (${totalSessions} sessions) on FocusFlow!`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'FocusFlow Consistency', text: shareText });
+        await navigator.share({ title: 'FocusFlow Flow Garden', text: shareText });
       } else if (navigator.clipboard) {
         await navigator.clipboard.writeText(shareText);
         showToast({
           variant: 'success',
           title: 'Stats copied',
-          description: 'Your FocusFlow streak and consistency summary is copied to clipboard.',
+          description: 'Your FocusFlow garden & streak summary is copied to clipboard.',
         });
       }
     } catch {
@@ -46,10 +50,10 @@ export function StreakModal({
 
   const rows = [
     {
-      icon: TrendingUp,
+      icon: TreePine,
       accent: 'border border-[#10B981]/35 bg-[#10B981]/15 text-[#10B981]',
-      title: `${consistencyScore}%`,
-      subtitle: 'Consistency Score (Focus-only)',
+      title: `${safeTreesGrown} Healthy (${treesWithered} Withered)`,
+      subtitle: 'Trees Grown in Flow Garden',
     },
     {
       icon: Flame,
@@ -73,44 +77,39 @@ export function StreakModal({
       icon: Hourglass,
       accent: 'border border-[#8B5CF6]/30 bg-[#12101E] text-[#C4B5FD]',
       title: `${totalHours} hrs ${totalMins} min`,
-      subtitle: 'Lifetime deep focus time',
+      subtitle: 'Total deep work time',
     },
   ];
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      eyebrow="Focus Consistency"
-      title="Focus Stats"
-      description="Computed strictly from clean completed focus sessions using your local calendar date."
-      size="sm"
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            Close
-          </Button>
-          <Button variant="primary" leftIcon={<Share2 className="h-4 w-4" />} onClick={handleShare}>
-            Share Stats
-          </Button>
-        </>
-      }
-    >
+    <Modal open={open} onClose={onClose} title="Flow Garden & Streak Summary" size="sm">
       <div className="space-y-3">
-        {rows.map(({ icon: Icon, accent, title, subtitle }) => (
-          <div
-            key={subtitle}
-            className="flex items-center gap-3.5 rounded-xl border border-[#8B5CF6]/25 bg-[#070510] px-4 py-3 text-white"
-          >
-            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${accent}`}>
-              <Icon className="h-5 w-5" />
+        {rows.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div
+              key={item.subtitle}
+              className="flex items-center gap-3 rounded-xl border border-[#8B5CF6]/20 bg-[#12101E] p-3"
+            >
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${item.accent}`}>
+                <Icon className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-sm font-bold text-white ff-tabular">{item.title}</p>
+                <p className="text-xs text-slate-400">{item.subtitle}</p>
+              </div>
             </div>
-            <div>
-              <p className="text-base font-bold text-white ff-tabular">{title}</p>
-              <p className="text-xs text-slate-400">{subtitle}</p>
-            </div>
-          </div>
-        ))}
+          );
+        })}
+
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="outline" size="sm" onClick={handleShare} leftIcon={<Share2 className="h-3.5 w-3.5" />}>
+            Share
+          </Button>
+          <Button size="sm" onClick={onClose}>
+            Done
+          </Button>
+        </div>
       </div>
     </Modal>
   );

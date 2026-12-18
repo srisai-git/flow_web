@@ -1,4 +1,4 @@
-import { Bell, Menu, Moon, Sun, Timer } from 'lucide-react';
+import { Bell, Menu, Moon, Sun, Timer, TreePine } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, GrootAvatar } from '@/components';
 import { useAppStore, useTimer } from '@/hooks';
@@ -8,6 +8,7 @@ import { SignOutButton } from './SignOutButton';
 const routeTitles: Array<{ prefix: string; eyebrow: string; title: string }> = [
   { prefix: ROUTES.DASHBOARD, eyebrow: 'Workspace Overview', title: 'Dashboard' },
   { prefix: ROUTES.TIMER, eyebrow: 'Deep Work Engine', title: 'Focus Timer' },
+  { prefix: ROUTES.GARDEN, eyebrow: 'Virtual Forest', title: 'Flow Garden' },
   { prefix: ROUTES.ACTIVITIES, eyebrow: 'Execution & Consistency', title: 'Tasks & Habits' },
   { prefix: ROUTES.INSIGHTS, eyebrow: 'Performance Analytics', title: 'Productivity Insights' },
   { prefix: ROUTES.GROOT_AI, eyebrow: 'AI Companion', title: 'Groot AI' },
@@ -72,6 +73,16 @@ export function Navbar({ onOpenMenu }: { onOpenMenu: () => void }) {
             </span>
           </button>
         )}
+
+        <button
+          type="button"
+          onClick={() => navigate(ROUTES.GARDEN)}
+          className="hidden cursor-pointer items-center gap-1.5 rounded-xl border border-[#10B981]/35 bg-[#10B981]/12 px-2.5 py-1.5 text-xs font-bold text-[#10B981] transition-colors hover:bg-[#10B981]/20 sm:inline-flex"
+          title="Open Flow Garden"
+        >
+          <TreePine className="h-3.5 w-3.5" />
+          <span>Flow Garden</span>
+        </button>
 
         <Button
           variant="outline"

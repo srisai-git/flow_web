@@ -13,11 +13,13 @@ import {
   RotateCcw,
   ShieldAlert,
   SlidersHorizontal,
+  TreePine,
   Utensils,
   Volume2,
   VolumeX,
   Wind,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import {
   Badge,
   Button,
@@ -30,13 +32,18 @@ import {
   DataTable,
   FocusShieldBadge,
   Input,
+  LiveTreeGrowthCard,
   Modal,
   SegmentedControl,
   Select,
   Switch,
+  groupDailyForestTrees,
+  resolveDayTreeParts,
+  type TreePartCounts,
   type TableColumn,
 } from '@/components';
 import { useAuth, useTimer, useToast } from '@/hooks';
+import { ROUTES } from '@/routes/paths';
 import { focusService, getErrorMessage, taskService } from '@/services';
 import type { TimerMode } from '@/store';
 import type { FocusSessionRecord, TaskItem } from '@/types';
@@ -78,6 +85,7 @@ function formatClock(totalSeconds: number): string {
 }
 
 export function TimerPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { showToast } = useToast();
   const userId = user?.id ?? 0;
@@ -103,6 +111,7 @@ export function TimerPage() {
     smartBreakPrompt,
     isMidBreakActive,
     midBreakRemainingSeconds,
+    latestFocusStats,
     setStrictMode,
     setSoundEnabled,
     setSmartMidBreaksEnabled,
@@ -307,6 +316,43 @@ export function TimerPage() {
       !s.session_type.toLowerCase().includes('break') &&
       (s.completed_at?.startsWith(todayPrefix) || s.started_at?.startsWith(todayPrefix)),
   ).length;
+
+  const todayCompletedMinutes = useMemo(() => {
+    const fromSessions = sessions
+      .filter(
+        (s) =>
+          s.status === 'completed' &&
+          !(s.session_type || '').toLowerCase().includes('break') &&
+          (s.client_date === todayPrefix ||
+            (s.completed_at || s.started_at || s.created_at || '').startsWith(todayPrefix)),
+      )
+      .reduce((acc, s) => acc + Number(s.duration_minutes || 0), 0);
+    return Math.max(fromSessions, Number(latestFocusStats?.today_focus_minutes ?? 0));
+  }, [latestFocusStats?.today_focus_minutes, sessions, todayPrefix]);
+
+  const todayParts = useMemo<TreePartCounts>(() => {
+    const { todayTree } = groupDailyForestTrees(sessions, latestFocusStats?.daily_forest, todayPrefix);
+    const derived = resolveDayTreeParts(todayTree);
+    return {
+      stems_count: Math.max(derived.stems_count, Number(latestFocusStats?.today_stems_count ?? 0)),
+      branches_count: Math.max(
+        derived.branches_count,
+        Number(latestFocusStats?.today_branches_count ?? 0),
+      ),
+      leaves_count: Math.max(
+        derived.leaves_count,
+        Number(latestFocusStats?.today_leaves_count ?? 0),
+      ),
+      fruits_count: Math.max(
+        derived.fruits_count,
+        Number(latestFocusStats?.today_fruits_count ?? 0),
+      ),
+      withered_count: Math.max(
+        derived.withered_count,
+        Number(latestFocusStats?.today_withered_count ?? 0),
+      ),
+    };
+  }, [latestFocusStats, sessions, todayPrefix]);
 
   const sessionColumns = useMemo<Array<TableColumn<FocusSessionRecord>>>(
     () => [
@@ -527,6 +573,31 @@ export function TimerPage() {
                     </div>
                   </>
                 )}
+              </div>
+            )}
+
+            {/* Live Growing Tree */}
+            {mode === 'focus' && (
+              <div className="w-full max-w-lg space-y-2.5">
+                <LiveTreeGrowthCard
+                  todayParts={todayParts}
+                  todayCompletedMinutes={todayCompletedMinutes}
+                  progress={totalSeconds > 0 ? (totalSeconds - remainingSeconds) / totalSeconds : 0}
+                  isCompleted={remainingSeconds === 0 && !hasSessionViolation}
+                  isWithered={hasSessionViolation}
+                  isRunning={isRunning}
+                  durationMinutes={focusMinutes}
+                />
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => navigate(ROUTES.GARDEN)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#10B981]/35 bg-[#10B981]/10 px-3.5 py-1 text-xs font-semibold text-[#10B981] transition-colors hover:bg-[#10B981]/20"
+                  >
+                    <TreePine className="h-3.5 w-3.5" />
+                    View Flow Garden
+                  </button>
+                </div>
               </div>
             )}
 

@@ -1,5 +1,6 @@
 import type {
   AppSettings,
+  DailyForestTree,
   DistractionLogItem,
   FocusSessionRecord,
   GrootAction,
@@ -92,6 +93,24 @@ export interface DashboardData {
   current_streak?: number;
   longest_streak?: number;
   consistency_score?: number;
+  trees_grown?: number;
+  trees_withered?: number;
+  total_completed_minutes?: number;
+  stem_segments?: number;
+  leaf_clusters?: number;
+  stems_count?: number;
+  branches_count?: number;
+  leaves_count?: number;
+  fruits_count?: number;
+  withered_count?: number;
+  today_tree_stage?: number;
+  today_tree_stage_label?: string;
+  today_stems_count?: number;
+  today_branches_count?: number;
+  today_leaves_count?: number;
+  today_fruits_count?: number;
+  today_withered_count?: number;
+  daily_forest?: DailyForestTree[];
   total_sessions_completed?: number;
   active_focus_days?: number;
   first_focus_date?: string | null;
@@ -278,6 +297,8 @@ export interface LogSessionRequest {
   completed_at?: string;
   client_date?: string;
   session_uuid?: string;
+  tree_status?: 'grown' | 'withered';
+  tree_type?: string;
 }
 
 export interface LogSessionResponse {
@@ -292,6 +313,26 @@ export interface LogSessionResponse {
   duration_minutes?: number;
   today_total_minutes?: number;
   consistency_score?: number;
+  trees_grown?: number;
+  trees_withered?: number;
+  stems_count?: number;
+  branches_count?: number;
+  leaves_count?: number;
+  fruits_count?: number;
+  today_focus_minutes?: number;
+  today_tree_stage?: number;
+  today_tree_stage_label?: string;
+  today_stems_count?: number;
+  today_branches_count?: number;
+  today_leaves_count?: number;
+  today_fruits_count?: number;
+  today_withered_count?: number;
+  daily_forest?: DailyForestTree[];
+  total_completed_minutes?: number;
+  stem_segments?: number;
+  leaf_clusters?: number;
+  withered_count?: number;
+  tree_status?: string;
   current_streak?: number;
   longest_streak?: number;
   total_sessions?: number;
@@ -433,6 +474,25 @@ export interface ProfileResponse {
     current_streak?: number;
     longest_streak?: number;
     consistency_score?: number;
+    trees_grown?: number;
+    trees_withered?: number;
+    total_completed_minutes?: number;
+    stem_segments?: number;
+    leaf_clusters?: number;
+    stems_count?: number;
+    branches_count?: number;
+    leaves_count?: number;
+    fruits_count?: number;
+    withered_count?: number;
+    today_focus_minutes?: number;
+    today_tree_stage?: number;
+    today_tree_stage_label?: string;
+    today_stems_count?: number;
+    today_branches_count?: number;
+    today_leaves_count?: number;
+    today_fruits_count?: number;
+    today_withered_count?: number;
+    daily_forest?: DailyForestTree[];
     total_sessions_completed?: number;
     active_focus_days?: number;
     [key: string]: unknown;

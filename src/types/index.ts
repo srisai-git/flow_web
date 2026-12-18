@@ -47,6 +47,7 @@ export type {
 } from './api';
 export type {
   AppSettings,
+  DailyForestTree,
   DistractionLogItem,
   FocusSessionRecord,
   GrootAction,

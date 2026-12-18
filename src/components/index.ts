@@ -4,6 +4,20 @@ export { GrootAvatar } from './brand/GrootAvatar';
 export { FocusShieldBadge } from './brand/FocusShieldBadge';
 export { FocusActivityCard } from './brand/FocusActivityCard';
 export { MeditoFocusStats } from './brand/MeditoFocusStats';
+export {
+  LiveTreeGrowthCard,
+  FlowGardenCard,
+  IsometricForestIsland,
+  DailyTreeStageSvg,
+  renderAdditiveVectorTreeAtOrigin,
+  applySessionToParts,
+  bundledRewardLabel,
+  resolveDayTreeParts,
+  stageForDailyMinutes,
+  groupDailyForestTrees,
+  formatForestDayLabel,
+  type TreePartCounts,
+} from './brand/FlowGarden';
 
 // UI primitives
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from './ui/Button';

@@ -30,8 +30,8 @@ import {
 } from '@/components';
 import { useAppStore, useAuth, useToast } from '@/hooks';
 import { ROUTES } from '@/routes/paths';
-import { getErrorMessage, profileService } from '@/services';
-import type { ProfileResponse } from '@/types';
+import { focusService, getErrorMessage, profileService } from '@/services';
+import type { DailyForestTree, FocusSessionRecord, ProfileResponse } from '@/types';
 import { resolveImageUrl } from '@/utils';
 
 export function ProfilePage() {
@@ -42,6 +42,7 @@ export function ProfilePage() {
   const userId = user?.id ?? 0;
 
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
+  const [, setRecentSessions] = useState<FocusSessionRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -70,8 +71,12 @@ export function ProfilePage() {
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      const res = await profileService.getProfile(userId);
+      const [res, sessionsRes] = await Promise.all([
+        profileService.getProfile(userId),
+        focusService.getRecentSessions(userId, 20).catch(() => []),
+      ]);
       setProfile(res);
+      setRecentSessions(sessionsRes);
       if (res.user) {
         updateSessionUser(res.user);
       }
@@ -93,11 +98,14 @@ export function ProfilePage() {
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    profileService
-      .getProfile(userId)
-      .then((res) => {
+    Promise.all([
+      profileService.getProfile(userId),
+      focusService.getRecentSessions(userId, 20).catch(() => []),
+    ])
+      .then(([res, sessionsRes]) => {
         if (!active) return;
         setProfile(res);
+        setRecentSessions(sessionsRes);
         if (res.preferences) {
           setDailyGoal(String(res.preferences.daily_focus_goal_minutes ?? 240));
           setFocusDuration(String(res.preferences.preferred_focus_duration ?? 25));
@@ -123,6 +131,32 @@ export function ProfilePage() {
               stats: {
                 ...(prev.stats ?? {}),
                 consistency_score: Number(detail.consistency_score ?? prev.stats?.consistency_score ?? 0),
+                trees_grown: Number(detail.trees_grown ?? prev.stats?.trees_grown ?? 0),
+                trees_withered: Number(detail.trees_withered ?? prev.stats?.trees_withered ?? 0),
+                today_focus_minutes: Number(
+                  detail.today_focus_minutes ?? prev.stats?.today_focus_minutes ?? 0,
+                ),
+                today_tree_stage: Number(
+                  detail.today_tree_stage ?? prev.stats?.today_tree_stage ?? 0,
+                ),
+                today_stems_count: Number(
+                  detail.today_stems_count ?? prev.stats?.today_stems_count ?? 0,
+                ),
+                today_branches_count: Number(
+                  detail.today_branches_count ?? prev.stats?.today_branches_count ?? 0,
+                ),
+                today_leaves_count: Number(
+                  detail.today_leaves_count ?? prev.stats?.today_leaves_count ?? 0,
+                ),
+                today_fruits_count: Number(
+                  detail.today_fruits_count ?? prev.stats?.today_fruits_count ?? 0,
+                ),
+                today_withered_count: Number(
+                  detail.today_withered_count ?? prev.stats?.today_withered_count ?? 0,
+                ),
+                daily_forest: Array.isArray(detail.daily_forest)
+                  ? (detail.daily_forest as DailyForestTree[])
+                  : prev.stats?.daily_forest,
                 current_streak: Number(detail.current_streak ?? prev.stats?.current_streak ?? 0),
                 longest_streak: Number(detail.longest_streak ?? prev.stats?.longest_streak ?? 0),
                 total_sessions_completed: Number(
@@ -281,10 +315,13 @@ export function ProfilePage() {
         <>
           <MeditoFocusStats
             consistencyScore={Number(stats.consistency_score ?? 0)}
+            treesGrown={Number(stats.trees_grown ?? stats.total_sessions_completed ?? 0)}
+            treesWithered={Number(stats.trees_withered ?? 0)}
             currentStreak={Number(stats.current_streak ?? 0)}
             longestStreak={Number(stats.longest_streak ?? 0)}
             totalSessions={Number(stats.total_sessions_completed ?? 0)}
             activeFocusDays={Number(stats.active_focus_days ?? 0)}
+            onTreesGrownClick={() => navigate(ROUTES.GARDEN)}
           />
 
           <div className="grid gap-4 sm:grid-cols-3">

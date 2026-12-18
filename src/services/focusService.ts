@@ -22,6 +22,11 @@ function normalizeSession(raw: FocusSessionRecord): FocusSessionRecord {
     activity_type: activityLabel,
     platform_source: raw.platform_source || 'Android',
     status_reason: raw.status_reason ?? null,
+    tree_status: raw.tree_status || (raw.status === 'completed' ? 'grown' : 'withered'),
+    tree_type: raw.tree_type || 'oak',
+    client_date:
+      raw.client_date ||
+      (raw.completed_at || raw.started_at || raw.created_at || '').slice(0, 10),
   };
 }
 

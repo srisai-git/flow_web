@@ -61,6 +61,9 @@ export interface FocusSessionRecord {
   platform_source?: string;
   status_reason?: string | null;
   status: 'completed' | 'abandoned' | 'incomplete';
+  tree_status?: 'grown' | 'withered' | string;
+  tree_type?: string;
+  client_date?: string;
   started_at: string;
   completed_at?: string | null;
   created_at?: string;
@@ -77,11 +80,44 @@ export interface DistractionLogItem {
   created_at: string;
 }
 
+export interface DailyForestTree {
+  date: string;
+  total_minutes: number;
+  stage: number;
+  stage_label: string;
+  status: 'grown' | 'withered' | 'empty' | string;
+  clean_sessions: number;
+  withered_sessions: number;
+  stems_count?: number;
+  branches_count?: number;
+  leaves_count?: number;
+  fruits_count?: number;
+}
+
 export interface StreakData {
   user_id?: number;
   current_streak: number;
   longest_streak: number;
   consistency_score?: number;
+  trees_grown?: number;
+  trees_withered?: number;
+  stems_count?: number;
+  branches_count?: number;
+  leaves_count?: number;
+  fruits_count?: number;
+  withered_count?: number;
+  today_focus_minutes?: number;
+  today_tree_stage?: number;
+  today_tree_stage_label?: string;
+  today_stems_count?: number;
+  today_branches_count?: number;
+  today_leaves_count?: number;
+  today_fruits_count?: number;
+  today_withered_count?: number;
+  daily_forest?: DailyForestTree[];
+  total_completed_minutes?: number;
+  stem_segments?: number;
+  leaf_clusters?: number;
   total_sessions_completed?: number;
   active_focus_days?: number;
   total_active_days?: number;

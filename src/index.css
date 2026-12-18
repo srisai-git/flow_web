@@ -183,6 +183,26 @@
   }
 }
 
+@keyframes ff-tree-sway {
+  0%,
+  100% {
+    transform: rotate(-1.8deg);
+  }
+  50% {
+    transform: rotate(1.8deg);
+  }
+}
+
+@keyframes ff-seed-bob {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.05);
+  }
+}
+
 .ff-shimmer {
   background: linear-gradient(
     90deg,
@@ -212,6 +232,16 @@
 
 .ff-pulse-ring {
   animation: ff-pulse-ring 2.6s ease-in-out infinite;
+}
+
+.ff-tree-sway {
+  transform-origin: 50% 88%;
+  animation: ff-tree-sway 3.6s ease-in-out infinite;
+}
+
+.ff-seed-bob {
+  transform-origin: 50% 85%;
+  animation: ff-seed-bob 1.6s ease-in-out infinite;
 }
 
 .ff-ambient-glow {
@@ -255,5 +285,26 @@
   .ff-float,
   .ff-pulse-ring {
     animation: none !important;
+  }
+}
+
+@keyframes gentleSway {
+  0%, 100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+.flow-tree-sway {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: gentleSway 4.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-tree-sway {
+    animation: none;
   }
 }

@@ -1,10 +1,30 @@
 import { createContext } from 'react';
+import type { DailyForestTree } from '@/types';
 import type { SmartBreakPrompt } from '@/utils';
 
 export type TimerMode = 'focus' | 'short_break' | 'long_break';
 
 export interface LiveFocusStats {
   consistency_score: number;
+  trees_grown: number;
+  trees_withered: number;
+  stems_count?: number;
+  branches_count?: number;
+  leaves_count?: number;
+  fruits_count?: number;
+  today_focus_minutes?: number;
+  today_tree_stage?: number;
+  today_tree_stage_label?: string;
+  today_stems_count?: number;
+  today_branches_count?: number;
+  today_leaves_count?: number;
+  today_fruits_count?: number;
+  today_withered_count?: number;
+  daily_forest?: DailyForestTree[];
+  total_completed_minutes?: number;
+  stem_segments?: number;
+  leaf_clusters?: number;
+  withered_count?: number;
   current_streak: number;
   longest_streak: number;
   total_sessions_completed: number;

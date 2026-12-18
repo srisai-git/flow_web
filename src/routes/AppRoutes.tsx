@@ -26,6 +26,9 @@ const DashboardPage = lazy(() =>
 const TimerPage = lazy(() =>
   import('@/pages/TimerPage').then((m) => ({ default: m.TimerPage })),
 );
+const FlowGardenPage = lazy(() =>
+  import('@/pages/FlowGardenPage').then((m) => ({ default: m.FlowGardenPage })),
+);
 const ActivitiesPage = lazy(() =>
   import('@/pages/ActivitiesPage').then((m) => ({ default: m.ActivitiesPage })),
 );
@@ -165,6 +168,7 @@ export function AppRoutes() {
       <Route path={ROUTES.DESIGN_SYSTEM} element={withAppShell(<DesignSystemPage />)} />
       <Route path={ROUTES.DASHBOARD} element={withAppShell(<DashboardPage />)} />
       <Route path={ROUTES.TIMER} element={withAppShell(<TimerPage />)} />
+      <Route path={ROUTES.GARDEN} element={withAppShell(<FlowGardenPage />)} />
       <Route path={ROUTES.ACTIVITIES} element={withAppShell(<ActivitiesPage />)} />
       <Route path={ROUTES.TASKS} element={withAppShell(<ActivitiesPage />)} />
       <Route path={ROUTES.HABITS} element={withAppShell(<ActivitiesPage />)} />

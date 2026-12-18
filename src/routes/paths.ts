@@ -12,6 +12,7 @@ export const ROUTES = {
   HOME: '/',
   DASHBOARD: '/dashboard',
   TIMER: '/timer',
+  GARDEN: '/garden',
   ACTIVITIES: '/activities',
   TASKS: '/activities/tasks',
   HABITS: '/activities/habits',

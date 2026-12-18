@@ -11,6 +11,7 @@ import {
   Play,
   Sparkles,
   Timer,
+  TreePine,
   User,
   X,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ interface NavItem {
 const primaryNav: NavItem[] = [
   { label: 'Dashboard', to: ROUTES.DASHBOARD, icon: Home },
   { label: 'Focus Timer', to: ROUTES.TIMER, icon: Timer },
+  { label: 'Flow Garden', to: ROUTES.GARDEN, icon: TreePine },
   { label: 'Tasks & Habits', to: ROUTES.ACTIVITIES, icon: CheckSquare, matchPrefix: '/activities' },
   { label: 'Insights', to: ROUTES.INSIGHTS, icon: BarChart3, matchPrefix: '/insights' },
   { label: 'Groot AI', to: ROUTES.GROOT_AI, icon: Sparkles },
